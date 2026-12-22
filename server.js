@@ -295,7 +295,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
     return res.end(ICON);
   }
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  // 갱신이 바로 보이게 (캐시된 옛날 화면 방지)
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(fs.readFileSync(HTML));
 });
 

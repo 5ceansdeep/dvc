@@ -146,10 +146,14 @@ if (APP) {
   document.body.classList.add('app');
   // 창을 키우면 원래 크기로 되돌림 (크롬이 막으면 CSS 고정 크기로만 유지됨)
   const W = 340, H = 300;
-  addEventListener('resize', () => {
+  const fit = () => {
     if (outerWidth === W && outerHeight === H) return;
-    try { resizeTo(W, H); } catch { /* blocked */ }
-  });
+    try { resizeTo(W, H); } catch { /* 브라우저가 막으면 CSS 고정 크기로만 유지 */ }
+  };
+  // 설치해서 띄운 창은 크게 열리므로 바로 줄인다
+  fit();
+  addEventListener('load', fit);
+  addEventListener('resize', fit);
 }
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 let roomCode = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
