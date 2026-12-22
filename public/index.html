@@ -276,7 +276,7 @@ function render() {
     : [esc(S.players.map((p) => `${p.name} ${p.id === S.host ? 'root' : p.ready ? 'ok' : 'connected'}`).join('\n')),
       ...feed.filter((e) => e.k === 'chat').slice(-3).map(feedLine)].join('\n');
   // 설치해서 띄우기 전까지 입력창에 회색 안내 (standalone 이면 사라짐)
-  $('#cmd').placeholder = APP ? '' : "type 'install' to detach this console";
+  $('#cmd').placeholder = APP ? '' : "run 'install' to detach";
   $('#ps1').textContent = 'C:\\dev\\build>';
   $('#ps1').className = myTurn ? 'acc' : '';
   if (sel) placeBubble(); else hideBubble();
