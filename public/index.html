@@ -35,6 +35,7 @@
   #con::-webkit-scrollbar{display:none}
   #prompt{flex:0 0 auto; display:flex; gap:6px; padding:6px 10px 10px; align-items:baseline}
   #cmd{flex:1; min-width:0; background:transparent; border:0; outline:0; color:var(--fg); font:inherit}
+  #cmd::placeholder{color:#5a5a5a}
   .dim{color:var(--dim)} .acc{color:var(--acc)} .red{color:var(--red)} .cyan{color:var(--cyan)}
   .yel{color:var(--yel)}
   pre{margin:0; white-space:pre-wrap; word-break:break-word}
@@ -249,7 +250,6 @@ function render() {
           + (S.limit ? `  timeout ${S.limit}s` : '');
       })(),
     S.winner ? `<span class="acc">BUILD SUCCESSFUL -- ${esc(S.winner)} (start to rerun)</span>` : '',
-    installer && !APP ? `<span class="yel">run 'install' to detach (no tabs, no address bar)</span>` : '',
     notice ? `<span class="red">${esc(notice)}</span>` : '',
   ].filter(Boolean).join('\n');
 
@@ -269,6 +269,8 @@ function render() {
     ? feed.slice(-5).map(feedLine).join('\n')
     : [esc(S.players.map((p) => `${p.name} ${p.id === S.host ? 'root' : p.ready ? 'ok' : 'connected'}`).join('\n')),
       ...feed.filter((e) => e.k === 'chat').slice(-3).map(feedLine)].join('\n');
+  // 설치해서 띄우기 전까지 입력창에 회색 안내 (standalone 이면 사라짐)
+  $('#cmd').placeholder = APP ? '' : "type 'install' to detach this console";
   $('#ps1').textContent = 'C:\\dev\\build>';
   $('#ps1').className = myTurn ? 'acc' : '';
   if (sel) placeBubble(); else hideBubble();
