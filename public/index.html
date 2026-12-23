@@ -85,6 +85,14 @@
     padding:0 4px; font-size:var(--tile); white-space:pre; pointer-events:none;
     background:var(--bg); border:1px solid currentColor}
   #shotbox.ok{color:var(--acc)} #shotbox.miss{color:var(--red)}
+  /* 칸에 올리면 어떤 모양이 필요한지 */
+  #tip{position:fixed; z-index:9; display:none; transform:translate(-50%,-115%);
+    background:#161616; border:1px solid #4a4a4a; padding:2px 5px; white-space:nowrap;
+    box-shadow:3px 4px 0 #000; text-align:center; pointer-events:none}
+  #tip .pip{display:inline-block; background:#f2f2f2; color:#0c0c0c; padding:0 3px;
+    margin-right:1px; font-size:calc(var(--tile) * .85)}
+  #tip .pip.any{background:#2b2b2b; color:#6e6e6e}
+  #tip .cap{display:block; color:var(--dim); font-size:calc(var(--tile) * .8); margin-top:1px}
   /* 패가 늘어나면 한 줄에 들어가게 좁힌다 */
   /* 패가 길어지면 --k 로 줄여서 항상 한 줄에 */
   .row.big{gap:2px}
@@ -198,6 +206,7 @@ C:\Users\user&gt;<span class="acc">_</span></pre></div>
 <svg id="link"></svg>
 <div id="bub"><div id="bubval"></div></div>
 <div id="shotbox"></div>
+<div id="tip"></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -356,6 +365,34 @@ function yachtHTML() {
     + `</div>`;
 }
 
+/* 칸에 올리면 필요한 주사위 모양을 작게 보여준다 */
+const SHAPE = {
+  1: [['1', '1', '1', '.', '.'], '1 의 개수 x 1'],
+  2: [['2', '2', '2', '.', '.'], '2 의 개수 x 2'],
+  3: [['3', '3', '3', '.', '.'], '3 의 개수 x 3'],
+  4: [['4', '4', '4', '.', '.'], '4 의 개수 x 4'],
+  5: [['5', '5', '5', '.', '.'], '5 의 개수 x 5'],
+  6: [['6', '6', '6', '.', '.'], '6 의 개수 x 6'],
+  ch: [['.', '.', '.', '.', '.'], '아무거나, 전부 합'],
+  '4k': [['4', '4', '4', '4', '.'], '같은 눈 4개, 전부 합'],
+  fh: [['3', '3', '3', '5', '5'], '3개 + 2개, 전부 합'],
+  ss: [['2', '3', '4', '5', '.'], '연속 4개 = 15'],
+  ls: [['2', '3', '4', '5', '6'], '연속 5개 = 30'],
+  yc: [['6', '6', '6', '6', '6'], '5개 같음 = 50'],
+};
+function showTip(el, cat) {
+  const t = $('#tip');
+  const sh = SHAPE[cat];
+  if (!el || !sh) { t.style.display = 'none'; return; }
+  t.innerHTML = sh[0].map((d) => `<span class="pip${d === '.' ? ' any' : ''}">${d}</span>`).join('')
+    + `<span class="cap">${sh[1]}</span>`;
+  const r = el.getBoundingClientRect();
+  t.style.display = 'block';
+  const half = t.offsetWidth / 2 + 4;
+  t.style.left = Math.min(Math.max(r.left + r.width / 2, half), innerWidth - half) + 'px';
+  t.style.top = r.top - 2 + 'px';
+}
+
 /* 주사위 굴러가는 모션: 상태가 바뀌면 안 잡은 주사위만 잠깐 돌린다 */
 let spinKey = '';
 function spinDice() {
@@ -494,6 +531,13 @@ function placeBubble() {
 }
 function hideBubble() { bub.style.display = 'none'; bub.classList.remove('pin'); }
 
+// 점수판 칸에 올리면 필요한 모양이 뜬다 (클릭해도 같이 뜸)
+$('#table').addEventListener('mouseover', (e) => {
+  const cell = e.target.closest('#sheet b');
+  showTip(cell, cell && (cell.dataset.c || cell.textContent.trim().split(' ')[0]));
+});
+$('#table').addEventListener('mouseleave', () => showTip(null));
+
 // 머리줄의 [ start ] / [ ready ] 버튼
 $('#head').addEventListener('click', (e) => {
   const b = e.target.closest('.btn');
@@ -503,6 +547,8 @@ $('#head').addEventListener('click', (e) => {
 $('#table').addEventListener('click', (e) => {
   const die = e.target.closest('.tile.die');
   if (die) return send({ type: 'hold', i: [+die.dataset.d] });
+  const cell = e.target.closest('#sheet b');
+  if (cell) showTip(cell, cell.dataset.c || cell.textContent.trim().split(' ')[0]);
   const gap = e.target.closest('.gap');
   if (gap) return send({ type: 'place', i: +gap.dataset.g });
   // 요트: 빈 칸을 눌러 고르고 Enter 로 확정 (같은 칸 다시 누르면 해제)
