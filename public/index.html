@@ -199,6 +199,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // web+dvc://TEAM 로 열면 ?r=web+dvc://TEAM 로 들어온다
 let roomCode = (new URLSearchParams(location.search).get('r') || '')
   .replace(/^web\+dvc:\/*/i, '').toUpperCase();
+// 주소 없이 열면(설치된 아이콘) 마지막에 있던 방으로. 새 방은 'cd' 로
+if (!roomCode && !/[?&]new=/.test(location.search)) roomCode = localStorage.getItem('dvc:last') || '';
 // 토큰은 탭 단위(sessionStorage): 새로고침 = 같은 자리 복귀, 새 창 = 새 플레이어
 let token = roomCode ? sessionStorage.getItem('dvc:' + roomCode) : null;
 let S = null, notice = '', sel = null, buf = '', gotAt = 0;
@@ -215,6 +217,7 @@ ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.type === 'joined') {
     roomCode = m.room;
+    localStorage.setItem('dvc:last', roomCode);
     if (m.token) sessionStorage.setItem('dvc:' + roomCode, m.token);
     history.replaceState(null, '', '?r=' + roomCode + (APP ? '#app' : ''));
   } else if (m.type === 'err') { notice = '! ' + m.msg; render(); }
@@ -533,7 +536,7 @@ $('#cmd').addEventListener('keydown', (e) => {
   const k = c.toLowerCase();
   if (k === '?' || k === 'help') { notice = HELP; return render(); }
   if ((k === 'cd' || k === 'join') && a.length) { location.href = '?r=' + a[0].toUpperCase() + (APP ? '#app' : ''); return; }
-  if (k === 'cd' || k === 'new') { location.href = '/' + (APP ? '#app' : ''); return; }
+  if (k === 'cd' || k === 'new') { location.href = '/?new=1' + (APP ? '#app' : ''); return; }
   if (k === 'copy' || k === 'cp') return copyUrl(/^app$/i.test(a[0] || ''));
   if (k === 'install' || k === 'detach') return detach();
   // 창이 커졌을 때 다시 cmd 창 크기로
