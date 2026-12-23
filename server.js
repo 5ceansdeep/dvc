@@ -381,6 +381,8 @@ const MANIFEST = JSON.stringify({
   // 링크를 눌러도 설치된 창으로 열리게 (크롬 앱별 '지원되는 링크 열기' 기본값)
   handle_links: 'preferred',
   launch_handler: { client_mode: 'focus-existing' },
+  // 설치해 두면 web+dvc://TEAM 링크가 브라우저 탭이 아니라 설치된 창으로 간다
+  protocol_handlers: [{ protocol: 'web+dvc', url: '/?r=%s' }],
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
 });
 

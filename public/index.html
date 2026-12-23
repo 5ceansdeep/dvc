@@ -32,8 +32,12 @@
   #bar b{font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   #bar .btns{margin-left:auto; letter-spacing:6px; color:#9a9a9a}
   #body{flex:1 1 auto; display:flex; min-height:0}
-  #con{flex:1 1 auto; overflow:auto; padding:6px 10px; min-width:0; scrollbar-width:none}
+  #con{flex:1 1 auto; overflow:auto; padding:6px 10px; min-width:0; scrollbar-width:none;
+    display:flex; flex-direction:column}
   #con::-webkit-scrollbar{display:none}
+  /* 판 아래 남는 공간은 전부 로그+대화가 쓴다 (창이 크면 더 많이 보인다) */
+  #stream{flex:1 1 auto; min-height:0; overflow:auto; scrollbar-width:none}
+  #stream::-webkit-scrollbar{display:none}
   #prompt{flex:0 0 auto; display:flex; gap:6px; padding:6px 10px 10px; align-items:baseline}
   #cmd{flex:1; min-width:0; background:transparent; border:0; outline:0; color:var(--fg); font:inherit}
   #cmd::placeholder{color:#5a5a5a}
@@ -159,8 +163,7 @@ C:\Users\user&gt;<span class="acc">_</span></pre></div>
     <div id="con">
       <pre id="head" class="dim"></pre>
       <div id="table"></div>
-      <pre id="log"></pre>
-      <pre id="say"></pre>
+      <div id="stream"><pre id="log"></pre><pre id="say"></pre></div>
     </div>
   </div>
   <div id="prompt"><span id="ps1">C:\DVC&gt;</span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder=""></div>
@@ -179,13 +182,17 @@ if (APP) {
     if (outerWidth === W && outerHeight === H) return;
     try { resizeTo(W, H); } catch { /* 브라우저가 막으면 CSS 고정 크기로만 유지 */ }
   };
-  // 설치해서 띄운 창은 크게 열리므로 바로 줄인다
+  // 설치해서 띄운 창은 크롬이 저장해둔 크기로 열린다. 열리고 나서도 몇 번 더 줄인다
   fit();
   addEventListener('load', fit);
   addEventListener('resize', fit);
+  // 크롬이 저장해둔 큰 크기로 열렸다가 뒤늦게 복원하는 경우가 있어 몇 번 더 시도
+  for (const ms of [50, 200, 600, 1500]) setTimeout(fit, ms);
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let roomCode = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+// web+dvc://TEAM 로 열면 ?r=web+dvc://TEAM 로 들어온다
+let roomCode = (new URLSearchParams(location.search).get('r') || '')
+  .replace(/^web\+dvc:\/*/i, '').toUpperCase();
 // 토큰은 탭 단위(sessionStorage): 새로고침 = 같은 자리 복귀, 새 창 = 새 플레이어
 let token = roomCode ? sessionStorage.getItem('dvc:' + roomCode) : null;
 let S = null, notice = '', sel = null, buf = '', gotAt = 0;
@@ -211,7 +218,9 @@ ws.onmessage = (e) => {
 };
 
 function chat(name, text, to) {
-  feed.push({ k: 'chat', name, text, to });
+  const d = new Date();
+  const at = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+  feed.push({ k: 'chat', name, text, to, at });
   if (feed.length > 60) feed.shift();
   render();
 }
@@ -242,8 +251,10 @@ function mergeLog(log) {
 // 성공/실패/대화가 한눈에 보이게 줄 색칠
 function feedLine(e) {
   if (e.k === 'chat') {
-    const body = `<span class="${e.to ? 'cyan' : 'yel'}">${e.to ? 'note:' : 'warning:'}</span> `
-      + `${esc(e.name)}${e.to ? ' -> ' + esc(e.to) : ''}: ${esc(e.text)}`;
+    // 빌드 로그처럼 시각 + 이름 (warning: 같은 가짜 접두어 대신)
+    const body = `<span class="dim">${e.at}</span>  ${esc(e.name)}`
+      + (e.to ? `<span class="dim"> -&gt; ${esc(e.to)}</span>` : '')
+      + `<span class="dim">:</span> ${esc(e.text)}`;
     const me = S && S.players.find((p) => p.id === S.you);
     // 내가 쓴 줄은 상대 이름 위로 끌어다 놓을 수 있다
     return me && e.name === me.name
@@ -337,14 +348,14 @@ function render() {
   // 대기 중엔 누적 로그 대신 노드별 상태 한 줄씩 (connected -> ok 로 바뀜)
   // 대기 중엔 노드 상태 + 최근 대화, 진행 중엔 로그/대화 한 줄기
   $('#log').innerHTML = S.started
-    ? feed.filter((e) => e.k === 'log').slice(-4).map(feedLine).join('\n')
+    ? feed.filter((e) => e.k === 'log').slice(-8).map(feedLine).join('\n')
     : esc(S.players.map((p) => `${p.name} ${p.id === S.host ? 'root' : p.ready ? 'ok' : 'connected'}`).join('\n'));
-  // 대화는 아래 칸에만 (로그와 섞이지 않게)
-  const says = feed.filter((e) => e.k === 'chat').slice(-2);
+  // 대화는 아래 칸에만 (로그와 섞이지 않게). 창이 크면 그만큼 더 보인다
+  const says = feed.filter((e) => e.k === 'chat').slice(-14);
   $('#say').innerHTML = says.map(feedLine).join('\n');
   $('#say').style.display = says.length ? '' : 'none';
   // 마지막 줄이 잘리지 않게 항상 바닥으로 (스크롤바는 숨김)
-  $('#con').scrollTop = $('#con').scrollHeight;
+  $('#stream').scrollTop = $('#stream').scrollHeight;
   // 설치해서 띄우기 전까지 입력창에 회색 안내 (standalone 이면 사라짐)
   $('#cmd').placeholder = APP ? '' : "run 'install' to detach";
   $('#ps1').textContent = 'C:\\dev\\build>';
@@ -422,9 +433,10 @@ function commit() {
 }
 
 /* 방 주소를 클립보드로. http(비보안)에선 clipboard API가 막혀서 execCommand로 폴백 */
-function copyUrl() {
+function copyUrl(app) {
   if (!S) return;
-  const url = location.origin + '/?r=' + S.room;
+  // app: 설치한 사람이 누르면 탭이 아니라 설치된 창으로 열리는 링크
+  const url = app ? 'web+dvc://' + S.room : location.origin + '/?r=' + S.room;
   const done = () => { notice = 'copied: ' + url; render(); };
   const fallback = () => {
     const t = document.createElement('textarea');
@@ -464,6 +476,7 @@ yacht: roll = reroll, h 1 3 = keep #1 #3 (or click them), s 4k = write slot
 slots 1..6 ch 4k fh ss ls yc,  yellow = points if you write it now
 timeout 30 = 30s per lock (root only, before start), default off
 cd ABCD = join that task, cd (alone) = new task, copy = src url to clipboard
+copy app = link that opens straight in the installed window (after 'install')
 all nodes 'ready', then root runs 'start'
 click a frame, type the value, Enter.  asc order, dark before light on tie.
 ok -> keep resolving or 'stop'.  FAILED -> buffer flushed, lock passes.
@@ -510,8 +523,13 @@ $('#cmd').addEventListener('keydown', (e) => {
   if (k === '?' || k === 'help') { notice = HELP; return render(); }
   if ((k === 'cd' || k === 'join') && a.length) { location.href = '?r=' + a[0].toUpperCase() + (APP ? '#app' : ''); return; }
   if (k === 'cd' || k === 'new') { location.href = '/' + (APP ? '#app' : ''); return; }
-  if (k === 'copy' || k === 'cp') return copyUrl();
+  if (k === 'copy' || k === 'cp') return copyUrl(/^app$/i.test(a[0] || ''));
   if (k === 'install' || k === 'detach') return detach();
+  // 창이 커졌을 때 다시 cmd 창 크기로
+  if (k === 'fit') {
+    try { resizeTo(340, 300); } catch {}
+    return;
+  }
   // 단축키: 이 브라우저에만 저장, 남에게 안 보임
   if (k === 'alias') {
     if (a.length >= 2) alias[a[0].toLowerCase()] = a.slice(1).join(' ');
