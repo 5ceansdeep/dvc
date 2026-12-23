@@ -669,6 +669,8 @@ alias k <text> then !k = send it in one keystroke.  Esc = hide
 drag one of your lines onto a node to throw it at them`;
 
 addEventListener('keydown', (e) => {
+  // 아래 입력줄에 뭔가 치고 있으면 그건 채팅/명령이다. 게임 키로 가로채지 않는다
+  if (document.activeElement === $('#cmd') && $('#cmd').value !== '' && e.key !== 'Escape') return;
   if (sel) { // 말풍선 활성 중엔 키패드 입력
     // 치는 걸 그대로 중계 (지웠다 다시 쓰는 것도 남들에게 보인다)
     const relay = () => { $('#bubval').textContent = buf; send({ type: 'aim', p: sel.p, i: sel.i, v: buf }); };
@@ -707,8 +709,11 @@ $('#cmd').addEventListener('input', (e) => {
 });
 
 $('#cmd').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || sel) return;
+  // 칸을 찍어둔 상태여도, 입력줄에 친 게 있으면 그건 채팅/명령이다
+  if (e.key !== 'Enter') return;
   const raw = e.target.value.trim(); e.target.value = ''; e.target.style.color = 'var(--acc)';
+  // 여기서 처리했으면 게임 키 처리까지 가지 않게 (입력줄을 비운 뒤라 전역 쪽에서 빈 줄로 보인다)
+  if (raw) e.stopPropagation();
   // 빈 줄 엔터로 꽂는 건 전역 키 처리에서 이미 한다
   if (!raw) return;
   // !키 = 저장해둔 문장을 바로 발사 (치는 게 안 보임)
