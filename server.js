@@ -16,6 +16,28 @@ const MAX = 5;
 const show = (t) => (t.color === 'B' ? 'd' : 'l') + t.n;
 const cmp = (a, b) => a.n - b.n || (a.color === 'B' ? -1 : 1); // 동수면 흑이 왼쪽
 
+// ---- 요트 다이스 (같은 방, 'mode yacht') ----
+const CATS = ['1', '2', '3', '4', '5', '6', 'ch', '4k', 'fh', 'ss', 'ls', 'yc'];
+function catScore(cat, d) {
+  const c = [0, 0, 0, 0, 0, 0, 0];
+  for (const v of d) c[v]++;
+  const sum = d.reduce((a, b) => a + b, 0);
+  const has = (n) => c[n] > 0;
+  if (/^[1-6]$/.test(cat)) return c[+cat] * +cat;
+  if (cat === 'ch') return sum;
+  if (cat === '4k') return c.some((x) => x >= 4) ? sum : 0;
+  if (cat === 'fh') return c.some((x) => x === 5) || (c.some((x) => x === 3) && c.some((x) => x === 2)) ? sum : 0;
+  if (cat === 'ss') return [1, 2, 3].some((s) => [0, 1, 2, 3].every((k) => has(s + k))) ? 15 : 0;
+  if (cat === 'ls') return [1, 2].some((s) => [0, 1, 2, 3, 4].every((k) => has(s + k))) ? 30 : 0;
+  return c.some((x) => x === 5) ? 50 : 0; // yc
+}
+const sheetTotal = (p) => {
+  const s = p.sheet || {};
+  const up = ['1', '2', '3', '4', '5', '6'].reduce((a, k) => a + (s[k] || 0), 0);
+  return Object.values(s).reduce((a, b) => a + b, 0) + (up >= 63 ? 35 : 0);
+};
+const full = (p) => CATS.every((c) => (p.sheet || {})[c] !== undefined);
+
 function makeDeck() {
   const d = [];
   for (const color of ['B', 'W']) for (let n = 0; n <= 11; n++) d.push({ n, color, open: false });
@@ -36,7 +58,8 @@ function newRoom(want) {
   const room = {
     code, players: [], spectators: [], deck: [], started: false,
     turn: 0, drawn: null, phase: 'guess', log: [], hostId: null, winner: null, aim: null,
-    limit: 0, deadline: null, timer: null,
+    limit: 60, deadline: null, timer: null,   // 기본 한 차례 60초 (timeout off 로 해제)
+    game: 'code', dice: [0, 0, 0, 0, 0], held: [false, false, false, false, false], rolls: 0,
   };
   rooms.set(code, room);
   return room;
@@ -62,6 +85,12 @@ function view(room, me) {
     aim: room.aim,
     limit: room.limit,
     left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
+    game: room.game,
+    dice: room.dice, held: room.held, rolls: room.rolls,
+    // 빈 칸에 지금 주사위를 넣으면 몇 점인지 (내 차례일 때만)
+    preview: room.game === 'yacht' && room.started && !room.winner && me && cur(room).id === me.id
+      ? Object.fromEntries(CATS.filter((c) => me.sheet[c] === undefined).map((c) => [c, catScore(c, room.dice)]))
+      : null,
     turn: room.started && !room.winner ? cur(room).id : null,
     drawn: me && room.started && !room.winner && cur(room).id === me.id ? room.drawn : null,
     players: room.players.map((p) => ({
@@ -71,6 +100,8 @@ function view(room, me) {
       ready: !!p.ready,
       errors: p.errors || 0,
       connected: !!p.ws,
+      sheet: p.sheet || {},
+      total: sheetTotal(p),
       tiles: p.tiles.map((t) => ({
         color: t.color,
         open: t.open,
@@ -132,8 +163,12 @@ function armTimer(room) {
   room.timer = setTimeout(() => {
     if (room.winner) return;
     const p = cur(room);
-    log(room, `${p.name} timeout after ${room.limit}s`);
-    penalize(room, p);
+    log(room, `${p.name} TIME OVER -- lock passes`);
+    if (room.game === 'yacht') {
+      p.errors = (p.errors || 0) + 1;
+      const cat = CATS.find((c) => p.sheet[c] === undefined);
+      if (cat) { p.sheet[cat] = catScore(cat, room.dice); log(room, `${p.name} write ${cat} = ${p.sheet[cat]}`); }
+    } else penalize(room, p);
     endTurn(room);
     push(room);
   }, room.limit * 1000);
@@ -154,6 +189,23 @@ function autoDraw(room) {
   armTimer(room);
 }
 
+// 요트: 차례가 오면 5개를 자동으로 한 번 굴려둔다 (남은 굴림 2회)
+function yachtTurn(room) {
+  room.held = [false, false, false, false, false];
+  room.dice = room.dice.map(() => crypto.randomInt(6) + 1);
+  room.rolls = 1;
+  armTimer(room);
+}
+
+function yachtFinish(room) {
+  const best = room.players.slice().sort((a, b) => sheetTotal(b) - sheetTotal(a))[0];
+  room.winner = `${best.name} ${sheetTotal(best)}`;
+  log(room, `BUILD SUCCESSFUL -- ${room.winner}`);
+  clearTimeout(room.timer);
+  room.timer = null;
+  room.deadline = null;
+}
+
 function startGame(room) {
   const n = room.players.length;
   // 차례 순서 무작위
@@ -164,18 +216,26 @@ function startGame(room) {
   room.deck = makeDeck();
   for (const p of room.players) {
     p.tiles = [];
+    p.sheet = {};
     p.alive = true;
     p.ready = false;
     p.errors = 0;
-    for (let i = 0; i < DEAL[n]; i++) p.tiles.push(room.deck.pop());
-    p.tiles.sort(cmp);
+    if (room.game === 'code') {
+      for (let i = 0; i < DEAL[n]; i++) p.tiles.push(room.deck.pop());
+      p.tiles.sort(cmp);
+    }
   }
   room.started = true;
   room.winner = null;
   room.turn = 0;
   room.log = [];
-  autoDraw(room);
-  log(room, `> build start: ${n} nodes, ${DEAL[n]} frames each`);
+  if (room.game === 'yacht') {
+    yachtTurn(room);
+    log(room, `> build start: ${n} nodes, 12 slots each`);
+  } else {
+    autoDraw(room);
+    log(room, `> build start: ${n} nodes, ${DEAL[n]} frames each`);
+  }
   log(room, `[${cur(room).name}] awaiting input`);
 }
 
@@ -184,6 +244,11 @@ function endTurn(room) {
   for (let i = 0; i < room.players.length; i++) {
     room.turn = (room.turn + 1) % room.players.length;
     if (cur(room).alive) break;
+  }
+  if (room.game === 'yacht') {
+    if (room.players.every(full)) return yachtFinish(room);
+    yachtTurn(room);
+    return log(room, `[${cur(room).name}] awaiting input`);
   }
   autoDraw(room);
   log(room, `[${cur(room).name}] awaiting input${room.drawn ? '' : ' (queue empty)'}`);
@@ -213,6 +278,14 @@ function handle(room, me, msg, ws) {
     return;
   }
 
+  if (msg.type === 'mode') {
+    if (room.started && !room.winner) return err(ws, 'already running');
+    if (me.id !== room.hostId) return err(ws, 'permission denied');
+    room.game = msg.game === 'yacht' ? 'yacht' : 'code';
+    log(room, `target set ${room.game}`);
+    return;
+  }
+
   if (msg.type === 'start') {
     if (room.started && !room.winner) return err(ws, 'already running');
     if (me.id !== room.hostId) return err(ws, 'permission denied');
@@ -226,6 +299,29 @@ function handle(room, me, msg, ws) {
 
   if (!room.started || room.winner) return err(ws, 'not running');
   if (cur(room).id !== me.id) return err(ws, 'locked by another node');
+
+  if (room.game === 'yacht') {
+    if (msg.type === 'roll') {
+      if (room.rolls >= 3) return err(ws, 'no retries left');
+      room.dice = room.dice.map((d, i) => (room.held[i] ? d : crypto.randomInt(6) + 1));
+      room.rolls++;
+      return;
+    }
+    if (msg.type === 'hold') {
+      for (const i of msg.i || []) if (Number.isInteger(i) && i >= 0 && i < 5) room.held[i] = !room.held[i];
+      return;
+    }
+    if (msg.type === 'score') {
+      const cat = String(msg.cat || '').toLowerCase();
+      if (!CATS.includes(cat)) return err(ws, 'no such slot');
+      if (me.sheet[cat] !== undefined) return err(ws, 'slot taken');
+      me.sheet[cat] = catScore(cat, room.dice);
+      log(room, `${me.name} write ${cat} = ${me.sheet[cat]}`);
+      endTurn(room);
+      return;
+    }
+    return;
+  }
 
   if (msg.type === 'aim') {
     room.aim = Number.isInteger(msg.p) ? { by: me.id, p: msg.p, i: msg.i } : null;
@@ -337,6 +433,17 @@ wss.on('connection', (ws) => {
     }
 
     if (!room || !me) return;
+
+    // 내 말 한 줄을 상대에게 던지기 (전원이 날아가는 걸 본다)
+    if (msg.type === 'throw') {
+      const to = room.players[msg.to];
+      const text = String(msg.text || '').trim().slice(0, 120);
+      if (!to || !text || to === me) return;
+      const out = JSON.stringify({ type: 'throw', from: room.players.indexOf(me), to: msg.to, text });
+      for (const p of room.players) if (p.ws && p.ws.readyState === 1) p.ws.send(out);
+      for (const sp of room.spectators) if (sp.readyState === 1) sp.send(out);
+      return;
+    }
 
     if (msg.type === 'chat') {
       const text = String(msg.text || '').trim().slice(0, 120);
