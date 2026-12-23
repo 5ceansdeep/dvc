@@ -445,12 +445,14 @@ function render() {
       + (S.started && !S.winner ? '' : `  src ${esc(location.host)}/?r=${S.room}`),
     !lobby() ? (S.game === 'yacht' ? `retry ${3 - S.rolls} left` : `queue ${S.deck}`)
       + `<span id="clock" class="yel">${clockText()}</span>`
+      + (S.you ? '' : '   <span class="dim">watching</span>')   // 관전 중
       : (() => {
         const g = S.players.filter((p) => p.id !== S.host);
         const tail = `  target ${S.game}` + (S.limit ? `  timeout ${S.limit}s` : '  timeout off');
         if (!g.length) return `1 node attached - 'copy' to clipboard (2-5)` + tail;
         const r = g.filter((p) => p.ready).length;
         const me = S.players.find((p) => p.id === S.you);
+        if (!me) return `nodes ready ${r}/${g.length}  read only` + tail;
         // 누르면 되는 버튼 (방장은 시작/재시작, 나머지는 준비)
         const btn = S.you === S.host
           ? `<span class="btn" data-cmd="start">[ ${S.winner ? 'restart' : 'start'} ]</span>`
@@ -727,7 +729,12 @@ $('#cmd').addEventListener('keydown', (e) => {
   if (k === '?' || k === 'help') { notice = HELP; return render(); }
   if ((k === 'cd' || k === 'join') && a.length) { location.href = '?r=' + a[0].toUpperCase() + (APP ? '#app' : ''); return; }
   // 방 나가기 = 빈 새 방으로 (진행 중이던 판에선 자리가 비고 남은 사람끼리 계속한다)
-  if (k === 'cd' || k === 'new' || k === 'exit' || k === 'leave' || k === 'quit') { location.href = '/?new=1' + (APP ? '#app' : ''); return; }
+  if (k === 'exit' || k === 'leave' || k === 'quit') {
+    send({ type: 'leave' });                       // 자리를 비우고 나간다
+    setTimeout(() => { location.href = '/?new=1' + (APP ? '#app' : ''); }, 120);
+    return;
+  }
+  if (k === 'cd' || k === 'new') { location.href = '/?new=1' + (APP ? '#app' : ''); return; }
   if (k === 'copy' || k === 'cp') return copyUrl(/^app$/i.test(a[0] || ''));
   if (k === 'install' || k === 'detach') return detach();
   // 창이 커졌을 때 다시 cmd 창 크기로

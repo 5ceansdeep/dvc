@@ -79,6 +79,13 @@ function newRoom(want) {
 }
 
 const alive = (r) => r.players.filter((p) => p.alive);
+// 안 겹치는 기본 이름
+function freeName(room) {
+  for (let i = room.players.length + 1; ; i++) {
+    const n = `P${i}`;
+    if (!room.players.some((p) => p.name === n)) return n;
+  }
+}
 const cur = (r) => r.players[r.turn];
 
 function log(room, line) {
@@ -165,6 +172,36 @@ function kill(room, p) {
   checkWin(room);
 }
 
+// 방장이 빠지면 다음 사람에게 넘긴다 (붙어 있는 사람 우선)
+function passHost(room, gone) {
+  if (room.hostId !== gone.id) return;
+  const next = room.players.find((p) => p !== gone && p.ws) || room.players.find((p) => p !== gone);
+  room.hostId = next ? next.id : null;
+  if (next) log(room, `${next.name} promoted to root`);
+}
+
+// 판이 끝나면 구경하던 사람을 자리에 앉힌다 (다음 판부터 같이)
+function seatSpectators(room) {
+  // 방장이 나가 있으면 붙어 있는 사람에게 넘긴다 (안 그러면 아무도 시작을 못 한다)
+  const host = room.players.find((p) => p.id === room.hostId);
+  if (!host || !host.ws) {
+    const next = room.players.find((p) => p.ws);
+    if (next) { room.hostId = next.id; log(room, `${next.name} promoted to root`); }
+  }
+  for (const ws of room.spectators.slice()) {
+    if (room.players.length >= MAX || ws.readyState !== 1) continue;
+    const p = {
+      id: crypto.randomUUID(), token: crypto.randomUUID(),
+      name: freeName(room), tiles: [], sheet: {}, alive: true, ready: false, ws,
+    };
+    room.players.push(p);
+    room.spectators = room.spectators.filter((s) => s !== ws);
+    if (!room.hostId) room.hostId = p.id;
+    ws.send(JSON.stringify({ type: 'joined', room: room.code, token: p.token }));
+    log(room, `${p.name} connected`);
+  }
+}
+
 function checkWin(room) {
   const a = alive(room);
   if (a.length <= 1) {
@@ -173,6 +210,7 @@ function checkWin(room) {
     clearTimeout(room.timer);
     room.timer = null;
     room.deadline = null;
+    seatSpectators(room);
   }
 }
 
@@ -248,6 +286,7 @@ function yachtFinish(room) {
   clearTimeout(room.timer);
   room.timer = null;
   room.deadline = null;
+  seatSpectators(room);
 }
 
 function startGame(room) {
@@ -484,12 +523,14 @@ wss.on('connection', (ws) => {
       if (me) {
         if (me.ws && me.ws !== ws) try { me.ws.terminate(); } catch {} // 새로고침: 낡은 소켓 정리
         me.ws = ws;
-      } else if (!room.started && room.players.length < MAX) {
+        if (!room.hostId) room.hostId = me.id;
+      } else if ((!room.started || room.winner) && room.players.length < MAX) {
+        // 판이 끝난 방에도 바로 앉을 수 있다 (진행 중이면 아래로 떨어져 관전)
         me = {
           id: crypto.randomUUID(),
           token: crypto.randomUUID(),
-          name: String(msg.name || '').slice(0, 10).trim() || `P${room.players.length + 1}`,
-          tiles: [], alive: true, ready: false, ws,
+          name: String(msg.name || '').slice(0, 10).trim() || freeName(room),
+          tiles: [], sheet: {}, alive: true, ready: false, ws,
         };
         room.players.push(me);
         if (!room.hostId) room.hostId = me.id;
@@ -503,6 +544,27 @@ wss.on('connection', (ws) => {
     }
 
     if (!room || !me) return;
+
+    // 방 나가기: 대기 중이면 자리 삭제, 진행 중이면 그 자리는 탈락 처리
+    if (msg.type === 'leave') {
+      log(room, `${me.name} detached`);
+      passHost(room, me);
+      if (room.started && !room.winner && me.alive) {
+        const wasTurn = cur(room).id === me.id;
+        room.aim = null;
+        kill(room, me);
+        if (wasTurn && !room.winner) endTurn(room);
+      } else if (!room.started || room.winner) {
+        room.players = room.players.filter((p) => p !== me);
+      }
+      me.ws = null;
+      const gone = me;
+      me = null;
+      push(room);
+      if (!room.players.some((p) => p.ws) && !room.spectators.length) { clearTimeout(room.timer); rooms.delete(room.code); }
+      void gone;
+      return;
+    }
 
     // 내 말 한 줄을 상대에게 던지기 (전원이 날아가는 걸 본다)
     if (msg.type === 'throw') {
@@ -539,9 +601,10 @@ wss.on('connection', (ws) => {
     // 새 소켓이 이미 이 자리를 넘겨받았으면 낡은 close는 무시
     else if (me.ws !== ws) return;
     else me.ws = null;
+    // 대기 중에 끊기면 자리와 방장을 넘긴다 (판 중엔 새로고침일 수 있어 그대로 둔다)
     if (!room.started && me) {
+      passHost(room, me);
       room.players = room.players.filter((p) => p !== me);
-      if (room.hostId === me.id) room.hostId = room.players[0] ? room.players[0].id : null;
     }
     if (!room.players.some((p) => p.ws) && !room.spectators.length) { clearTimeout(room.timer); rooms.delete(room.code); }
     else push(room);
