@@ -36,7 +36,8 @@
     display:flex; flex-direction:column}
   #con::-webkit-scrollbar{display:none}
   /* 판 아래 남는 공간은 전부 로그+대화가 쓴다 (창이 크면 더 많이 보인다) */
-  #stream{flex:1 1 auto; min-height:0; overflow:auto; scrollbar-width:none}
+  /* 대화가 한 줄로 쪼그라들지 않게 바닥을 보장한다 */
+  #stream{flex:1 1 auto; min-height:4.4em; overflow:auto; scrollbar-width:none}
   #stream::-webkit-scrollbar{display:none}
   #prompt{flex:0 0 auto; display:flex; gap:6px; padding:6px 10px 10px; align-items:baseline}
   #cmd{flex:1; min-width:0; background:transparent; border:0; outline:0; color:var(--fg); font:inherit}
@@ -475,7 +476,7 @@ function render() {
   // 대기 중엔 누적 로그 대신 노드별 상태 한 줄씩 (connected -> ok 로 바뀜)
   // 대기 중엔 노드 상태 + 최근 대화, 진행 중엔 로그/대화 한 줄기
   $('#log').innerHTML = S.started
-    ? feed.filter((e) => e.k === 'log').slice(-8).map(feedLine).join('\n')
+    ? feed.filter((e) => e.k === 'log').slice(-5).map(feedLine).join('\n')
     : esc(S.players.map((p) => `${p.name} ${p.id === S.host ? 'root' : p.ready ? 'ok' : 'connected'}`).join('\n'));
   // 대화는 아래 칸에만 (로그와 섞이지 않게). 창이 크면 그만큼 더 보인다
   const says = feed.filter((e) => e.k === 'chat').slice(-14);
@@ -483,6 +484,7 @@ function render() {
   $('#say').style.display = says.length ? '' : 'none';
   // 마지막 줄이 잘리지 않게 항상 바닥으로 (스크롤바는 숨김)
   $('#stream').scrollTop = $('#stream').scrollHeight;
+  $('#con').scrollTop = $('#con').scrollHeight;   // 판이 길어도 대화가 화면 밖으로 안 밀리게
   // 설치해서 띄우기 전까지 입력창에 회색 안내 (standalone 이면 사라짐)
   $('#cmd').placeholder = APP ? '' : "run 'install' to detach";
   $('#ps1').textContent = 'C:\\dev\\build>';
@@ -518,7 +520,8 @@ function drawShot() {
   if (!to) { b.style.display = 'none'; return; }
   const r = to.getBoundingClientRect();
   b.className = cur.live ? 'live' : cur.ok ? 'ok' : 'miss';
-  b.textContent = `${cur.by} ${cur.n}`;
+  // 값만 띄운다 (누가 부르는지는 조준선이 알려준다. 긴 별명이 판을 가린다)
+  b.textContent = cur.n === '' ? ' ' : String(cur.n);
   b.style.display = 'block';
   b.style.left = r.left + r.width / 2 + 'px';
   b.style.top = r.top + 'px';
@@ -647,7 +650,7 @@ mode code / mode yacht = pick the target (root only, before start)
 yacht: roll = reroll, h 1 3 = keep #1 #3 (or click them), s 4k = write slot
 slots 1..6 ch 4k fh ss ls yc,  yellow = points if you write it now
 timeout 30 = 30s per lock (root only, before start), default off
-cd ABCD = join that task, cd (alone) = new task, copy = src url to clipboard
+cd ABCD = join that task, cd (alone) = new task, exit = leave this task
 copy app = link that opens straight in the installed window (after 'install')
 all nodes 'ready', then root runs 'start'
 click a frame, type the value, Enter.  asc order, dark before light on tie.
@@ -673,6 +676,11 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { commit(); render(); e.preventDefault(); return; }
     if (e.key === 'Escape') { sel = null; buf = ''; send({ type: 'aim', p: null }); render(); e.preventDefault(); return; }
   }
+  // 받은 장 꽂기: 입력줄이 비어 있으면 어디에 포커스가 있든 엔터로 꽂힌다
+  if (e.key === 'Enter' && !sel && !pick && S && S.slots && !$('#cmd').value.trim()) {
+    send({ type: 'place', i: S.slots[0] });
+    e.preventDefault(); return;
+  }
   if (pick) {   // 요트: 고른 칸 확정 / 취소
     if (e.key === 'Enter') { send({ type: 'score', cat: pick }); pick = null; e.preventDefault(); return render(); }
     if (e.key === 'Escape') { pick = null; send({ type: 'aim', cat: null }); e.preventDefault(); return render(); }
@@ -693,8 +701,7 @@ $('#cmd').addEventListener('input', (e) => {
 $('#cmd').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || sel) return;
   const raw = e.target.value.trim(); e.target.value = ''; e.target.style.color = 'var(--acc)';
-  // 빈 줄에 엔터 = 받은 장을 규칙상 첫 자리에 꽂기 (조커는 + 를 눌러 고른다)
-  if (!raw && S && S.slots) return send({ type: 'place', i: S.slots[0] });
+  // 빈 줄 엔터로 꽂는 건 전역 키 처리에서 이미 한다
   if (!raw) return;
   // !키 = 저장해둔 문장을 바로 발사 (치는 게 안 보임)
   if (raw[0] === '!') {
@@ -706,7 +713,8 @@ $('#cmd').addEventListener('keydown', (e) => {
   const k = c.toLowerCase();
   if (k === '?' || k === 'help') { notice = HELP; return render(); }
   if ((k === 'cd' || k === 'join') && a.length) { location.href = '?r=' + a[0].toUpperCase() + (APP ? '#app' : ''); return; }
-  if (k === 'cd' || k === 'new') { location.href = '/?new=1' + (APP ? '#app' : ''); return; }
+  // 방 나가기 = 빈 새 방으로 (진행 중이던 판에선 자리가 비고 남은 사람끼리 계속한다)
+  if (k === 'cd' || k === 'new' || k === 'exit' || k === 'leave' || k === 'quit') { location.href = '/?new=1' + (APP ? '#app' : ''); return; }
   if (k === 'copy' || k === 'cp') return copyUrl(/^app$/i.test(a[0] || ''));
   if (k === 'install' || k === 'detach') return detach();
   // 창이 커졌을 때 다시 cmd 창 크기로
