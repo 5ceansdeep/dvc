@@ -378,6 +378,9 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect 
 const MANIFEST = JSON.stringify({
   name: 'cmd.exe', short_name: 'cmd', start_url: '.', scope: '/',
   display: 'standalone', background_color: '#0c0c0c', theme_color: '#0c0c0c',
+  // 링크를 눌러도 설치된 창으로 열리게 (크롬 앱별 '지원되는 링크 열기' 기본값)
+  handle_links: 'preferred',
+  launch_handler: { client_mode: 'focus-existing' },
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
 });
 
