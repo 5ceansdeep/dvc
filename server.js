@@ -191,6 +191,7 @@ function autoDraw(room) {
 
 // 요트: 차례가 오면 5개를 자동으로 한 번 굴려둔다 (남은 굴림 2회)
 function yachtTurn(room) {
+  room.aim = null;
   room.held = [false, false, false, false, false];
   room.dice = room.dice.map(() => crypto.randomInt(6) + 1);
   room.rolls = 1;
@@ -305,6 +306,11 @@ function handle(room, me, msg, ws) {
       if (room.rolls >= 3) return err(ws, 'no retries left');
       room.dice = room.dice.map((d, i) => (room.held[i] ? d : crypto.randomInt(6) + 1));
       room.rolls++;
+      return;
+    }
+    // 어느 칸을 노리는지 전원에게 (다빈치의 조준선과 같은 역할)
+    if (msg.type === 'aim') {
+      room.aim = CATS.includes(msg.cat) ? { by: me.id, cat: msg.cat } : null;
       return;
     }
     if (msg.type === 'hold') {

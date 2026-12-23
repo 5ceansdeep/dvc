@@ -95,6 +95,13 @@
   .tile.die.held{background:#1a1a1a; color:var(--yel); outline:1px solid var(--yel)}
   #sheet{display:grid; grid-template-columns:repeat(6,1fr); gap:1px 4px; margin-top:4px; text-align:center}
   #sheet b{font-weight:400}
+  #sheet .slot{cursor:pointer}
+  #sheet .slot:hover{outline:1px dotted #6e6e6e}
+  /* 지금 누가 노리고 있는 칸 */
+  #sheet .aiming{outline:1px solid var(--acc); color:var(--acc)}
+  /* 슬롯머신처럼 위아래로 튀는 주사위 */
+  @keyframes roll{from{transform:translateY(-40%)}to{transform:translateY(40%)}}
+  .tile.die.spin{animation:roll .09s linear infinite; background:#e0e0e0}
 
   /* ---- 말풍선 ---- */
   #bub{
@@ -204,6 +211,7 @@ if (!roomCode && !/[?&]new=/.test(location.search)) roomCode = localStorage.getI
 // 토큰은 탭 단위(sessionStorage): 새로고침 = 같은 자리 복귀, 새 창 = 새 플레이어
 let token = roomCode ? sessionStorage.getItem('dvc:' + roomCode) : null;
 let S = null, notice = '', sel = null, buf = '', gotAt = 0;
+let pick = null;   // 요트: 지금 노리는 칸
 let feed = [], prevLog = [];   // 로그 + 채팅을 한 줄기로
 // 단축키는 이 브라우저에만 저장 (로그인 없음)
 let alias = {};
@@ -311,15 +319,40 @@ function yachtHTML() {
     + `[${i + 1}] ${esc(p.name)} ${p.total}</span>`).join('  ');
   const dice = S.dice.map((d, i) => `<div class="tile die${S.held[i] ? ' held' : ''}" data-d="${i}">${d}</div>`).join('');
   // 주사위 줄에는 "커지는 방향" 화살표가 의미 없다
+  const aimCat = S.aim && S.aim.cat;
   const cells = CATS.map((c) => {
     const v = me && me.sheet[c];
     if (v !== undefined) return `<b class="dim">${c} ${v}</b>`;
     const pv = S.preview ? S.preview[c] : null;
-    return `<b class="${myTurn ? '' : 'dim'}">${c} <span class="${pv ? 'yel' : 'dim'}">${pv == null ? '-' : pv}</span></b>`;
+    const cls = ['slot', myTurn ? '' : 'dim', aimCat === c ? 'aiming' : ''].filter(Boolean).join(' ');
+    return `<b class="${cls}" data-c="${c}">${c} <span class="${pv ? 'yel' : 'dim'}">${pv == null ? '-' : pv}</span></b>`;
   }).join('');
   return `<div class="seat s-me"><h4>${names}</h4>`
     + `<div class="row dice">${dice}</div>`
-    + `<div id="sheet">${cells}</div></div>`;
+    + `<div id="sheet">${cells}</div>`
+    + (myTurn ? `<div class="dim" style="text-align:center">${pick
+      ? `write <span class="acc">${pick}</span>? Enter to commit, Esc to cancel`
+      : 'click a slot, or roll again'}</div>` : '')
+    + `</div>`;
+}
+
+/* 주사위 굴러가는 모션: 상태가 바뀌면 안 잡은 주사위만 잠깐 돌린다 */
+let spinKey = '';
+function spinDice() {
+  if (!S || S.game !== 'yacht' || lobby()) { spinKey = ''; return; }
+  const key = S.turn + ':' + S.rolls;
+  if (key === spinKey) return;
+  spinKey = key;
+  const els = [...document.querySelectorAll('.tile.die')].filter((e) => !S.held[+e.dataset.d]);
+  if (!els.length) return;
+  for (const e of els) e.classList.add('spin');
+  let n = 0;
+  const iv = setInterval(() => {
+    for (const e of els) e.textContent = 1 + Math.floor(Math.random() * 6);
+    if (++n < 8) return;
+    clearInterval(iv);
+    for (const e of els) { e.textContent = S.dice[+e.dataset.d]; e.classList.remove('spin'); }
+  }, 55);
 }
 
 function render() {
@@ -376,6 +409,7 @@ function render() {
   $('#ps1').className = myTurn ? 'acc' : '';
   if (sel) placeBubble(); else hideBubble();
   drawLink();
+  spinDice();
 }
 
 // 남은 시간 (서버 상태 받은 시각 기준)
@@ -432,6 +466,13 @@ $('#head').addEventListener('click', (e) => {
 $('#table').addEventListener('click', (e) => {
   const die = e.target.closest('.tile.die');
   if (die) return send({ type: 'hold', i: [+die.dataset.d] });
+  // 요트: 빈 칸을 눌러 고르고 Enter 로 확정 (같은 칸 다시 누르면 해제)
+  const slot = e.target.closest('.slot');
+  if (slot) {
+    pick = pick === slot.dataset.c ? null : slot.dataset.c;
+    send({ type: 'aim', cat: pick });
+    return render();
+  }
   const t = e.target.closest('.tile[data-p]');
   if (!t) return;
   sel = { p: +t.dataset.p, i: +t.dataset.i };
@@ -496,7 +537,7 @@ click a frame, type the value, Enter.  asc order, dark before light on tie.
 ok -> keep resolving or 'stop'.  FAILED -> buffer flushed, lock passes.
 anything else you type is sent as a message.  w <n> <msg> = private.
 alias k <text> then !k = send it in one keystroke.  Esc = hide
-ctrl + drag one of your lines onto a node to throw it at them`;
+drag one of your lines onto a node to throw it at them`;
 
 addEventListener('keydown', (e) => {
   if (sel) { // 말풍선 활성 중엔 키패드 입력
@@ -508,6 +549,10 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Backspace') { buf = ''; $('#bubval').textContent = ''; e.preventDefault(); return; }
     if (e.key === 'Enter') { commit(); render(); e.preventDefault(); return; }
     if (e.key === 'Escape') { sel = null; buf = ''; send({ type: 'aim', p: null }); render(); e.preventDefault(); return; }
+  }
+  if (pick) {   // 요트: 고른 칸 확정 / 취소
+    if (e.key === 'Enter') { send({ type: 'score', cat: pick }); pick = null; e.preventDefault(); return render(); }
+    if (e.key === 'Escape') { pick = null; send({ type: 'aim', cat: null }); e.preventDefault(); return render(); }
   }
   if (e.key === 'Escape') document.body.classList.toggle('panic');
 });
@@ -584,11 +629,9 @@ $('#cmd').addEventListener('keydown', (e) => {
 
 /* ---------- 집어던지기: 내 말 한 줄 -> 상대 이름 ---------- */
 let dragText = '';
-// ctrl 누른 채로만 끌린다 (평소엔 글자 선택이 되게)
 $('#say').addEventListener('dragstart', (e) => {
   const t = e.target.closest('.throwable');
   if (!t) return;
-  if (!e.ctrlKey && !e.metaKey) return e.preventDefault();
   dragText = t.dataset.t;
   e.dataTransfer.setData('text/plain', dragText);
 });
