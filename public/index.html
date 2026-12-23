@@ -80,6 +80,7 @@
   .gap{font-size:var(--tile); color:var(--acc); cursor:pointer; padding:0 1px;
     animation:blink 1.06s steps(1) infinite}
   .gap:hover{background:var(--acc); color:#000}
+  .gap.off{color:#2b2b2b; cursor:default; animation:none}
   /* 누가 뭐라고 불렀는지 */
   #shotbox{position:fixed; z-index:8; display:none; transform:translate(-50%,-115%);
     padding:0 4px; font-size:var(--tile); white-space:pre; pointer-events:none;
@@ -333,15 +334,17 @@ function seatHTML(p, i, slot) {
     + (!p.connected ? ' <span class="dim">(offline)</span>' : '');
   return `<div class="seat ${slot}" data-s="${i}"><h4><span class="${turn ? 'turn' : ''}">${head}</span></h4>`
     + `<div class="row${p.tiles.length > 5 ? ' big' : ''}" style="--k:${Math.min(1, 6 / Math.max(6, p.tiles.length)).toFixed(2)}">`
-    // 이번에 받은 조커를 옮길 자리 (내 차례, 내 줄에만)
-    + (mine && S.turn === S.you && p.tiles.some((t) => t.j && t.fresh && !t.open)
-      ? p.tiles.map((t, j) => `<span class="gap" data-g="${j}">+</span>` + tileHTML(t, i, j, mine)).join('')
-        + `<span class="gap" data-g="${p.tiles.length}">+</span>`
+    // 받은 장을 꽂을 자리 (규칙상 가능한 곳만, 내 줄에만)
+    + (mine && S.slots
+      ? p.tiles.map((t, j) => gapHTML(j) + tileHTML(t, i, j, mine)).join('') + gapHTML(p.tiles.length)
       : p.tiles.map((t, j) => tileHTML(t, i, j, mine)).join(''))
     + `</div></div>`;   // 커지는 방향 화살표는 .row::after (자리 안 먹음)
 }
 
 const lobby = () => !S.started || S.winner;
+// 꽂을 수 있는 자리만 누를 수 있게 (나머지는 자리만 차지)
+const gapHTML = (j) => (S.slots.includes(j)
+  ? `<span class="gap" data-g="${j}">+</span>` : '<span class="gap off">+</span>');
 
 /* ---------- 요트 다이스 ---------- */
 const CATS = ['1', '2', '3', '4', '5', '6', 'ch', '4k', 'fh', 'ss', 'ls', 'yc'];
@@ -437,8 +440,8 @@ function render() {
           : `<span class="btn${me && me.ready ? ' on' : ''}" data-cmd="ready">[ ${me && me.ready ? 'ok' : 'ready'} ]</span>`;
         return `nodes ready ${r}/${g.length}  ${btn}` + tail;
       })(),
-    !lobby() && myTurn && S.players.some((p) => p.id === S.you && p.tiles.some((t) => t.j && t.fresh && !t.open))
-      ? `<span class="acc">blank frame - slide it anywhere (+)</span>` : '',
+    !lobby() && myTurn && S.slots
+      ? `<span class="acc">new frame${S.drawn && S.drawn.joker ? ' (blank - anywhere)' : ''} - slot it (+)</span>` : '',
     // 맞힌 뒤: 계속할지 끊을지 (원래 룰대로 둘 다 가능)
     !lobby() && myTurn && S.phase === 'chain'
       ? `<span class="acc">resolved - keep going or run 'stop'</span>` : '',
@@ -677,6 +680,8 @@ $('#cmd').addEventListener('input', (e) => {
 $('#cmd').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || sel) return;
   const raw = e.target.value.trim(); e.target.value = ''; e.target.style.color = 'var(--acc)';
+  // 빈 줄에 엔터 = 받은 장을 규칙상 첫 자리에 꽂기 (조커는 + 를 눌러 고른다)
+  if (!raw && S && S.slots) return send({ type: 'place', i: S.slots[0] });
   if (!raw) return;
   // !키 = 저장해둔 문장을 바로 발사 (치는 게 안 보임)
   if (raw[0] === '!') {

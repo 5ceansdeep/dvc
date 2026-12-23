@@ -106,6 +106,9 @@ function view(room, me) {
       : null,
     turn: room.started && !room.winner ? cur(room).id : null,
     drawn: me && room.started && !room.winner && cur(room).id === me.id ? room.drawn : null,
+    // 꽂을 수 있는 자리 (주인에게만)
+    slots: me && room.phase === 'place' && room.drawn && cur(room).id === me.id
+      ? legalSlots(me, room.drawn) : null,
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -142,6 +145,8 @@ const err = (ws, m) => ws.send(JSON.stringify({ type: 'err', msg: m }));
 // 오답/시간초과 공통 벌칙: 버퍼가 있으면 공개하며 손에, 없으면 가장 왼쪽 비공개 공개
 function penalize(room, p) {
   p.errors = (p.errors || 0) + 1;
+  // 안 꽂은 채로 시간이 지났으면 규칙상 맞는 자리에 꽂고 그걸 깐다
+  if (room.phase === 'place' && room.drawn) placeDrawn(room, legalSlots(p, room.drawn)[0]);
   const hit = room.drawn || p.tiles.find((t) => !t.open);
   if (hit) {
     hit.open = true;
@@ -198,29 +203,32 @@ function autoDraw(room) {
   // 표시(shot 포함)는 그 사람 차례가 다시 올 때까지 남긴다 (한 바퀴 동안 보임)
   for (const t of cur(room).tiles) { t.fresh = false; t.hot = null; }
   const t = room.deck.length ? room.deck.pop() : null;
-  if (t) {
-    t.fresh = true;            // 이번에 받은 장 (손에 바로 꽂힘)
-    cur(room).tiles.push(t);
-    // 조커는 숫자가 없으니 일단 아무 자리에나 넣는다. 자리는 차례 안에 옮길 수 있다
-    // (멈춰 세워서 고르게 하면 조커를 뽑은 게 남에게 들킨다)
-    if (t.joker) {
-      const p = cur(room);
-      p.tiles.pop();
-      p.tiles.splice(crypto.randomInt(p.tiles.length + 1), 0, t);
-    } else sortHand(cur(room));
-  }
   room.drawn = t;
-  room.phase = 'guess';
+  // 받은 장은 주인이 직접 꽂는다. 숫자 타일은 규칙상 들어갈 수 있는 자리만,
+  // 조커는 아무 데나. (조커일 때만 멈추면 조커 뽑은 게 들키므로 매번 똑같이 꽂는다)
+  if (t) { t.fresh = true; room.phase = 'place'; } else room.phase = 'guess';
   armTimer(room);
 }
 
-// 이번에 받은 조커를 i 번째 자리로 옮긴다 (내 차례 동안 언제든)
-function placeJoker(room, i) {
+// 들어갈 수 있는 자리 (작은 수가 왼쪽, 동수면 흑이 왼쪽. 조커는 어디든)
+function legalSlots(p, t) {
+  const out = [];
+  for (let i = 0; i <= p.tiles.length; i++) {
+    if (t.joker) { out.push(i); continue; }
+    const left = p.tiles.slice(0, i).filter((x) => !x.joker).pop();
+    const right = p.tiles.slice(i).find((x) => !x.joker);
+    if ((!left || cmp(left, t) <= 0) && (!right || cmp(t, right) <= 0)) out.push(i);
+  }
+  return out;
+}
+
+function placeDrawn(room, i) {
   const p = cur(room);
-  const at = p.tiles.findIndex((t) => t.joker && t.fresh && !t.open);
-  if (at < 0) return false;
-  const [t] = p.tiles.splice(at, 1);
-  p.tiles.splice(Math.max(0, Math.min(i, p.tiles.length)), 0, t);
+  const t = room.drawn;
+  if (room.phase !== 'place' || !t) return false;
+  const ok = legalSlots(p, t);
+  p.tiles.splice(ok.includes(i) ? i : ok[0], 0, t);
+  room.phase = 'guess';
   return true;
 }
 
@@ -376,9 +384,11 @@ function handle(room, me, msg, ws) {
   }
 
   if (msg.type === 'place') {
-    if (!placeJoker(room, Number(msg.i) || 0)) return err(ws, 'nothing to patch');
+    if (!placeDrawn(room, Number(msg.i) || 0)) return err(ws, 'nothing to slot');
     return;
   }
+
+  if (room.phase === 'place') return err(ws, 'slot the new frame first');
 
   if (msg.type === 'stop') {
     if (room.phase !== 'chain') return err(ws, 'nothing to commit');
