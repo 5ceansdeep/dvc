@@ -134,11 +134,15 @@ function penalize(room, p) {
     log(room, `${p.name} exposed own ${show(hit)}`);
   }
   room.drawn = null;
-  if (p.tiles.every((t) => t.open)) {
-    p.alive = false;
-    log(room, `${p.name} exited with code 1`);
-    checkWin(room);
-  }
+  if (p.tiles.every((t) => t.open)) kill(room, p);
+}
+
+// 탈락: 더 이상 차례가 안 오므로 "방금 받은/까인" 표시를 여기서 지운다
+function kill(room, p) {
+  p.alive = false;
+  for (const t of p.tiles) { t.fresh = false; t.hot = null; }
+  log(room, `${p.name} exited with code 1`);
+  checkWin(room);
 }
 
 function checkWin(room) {
@@ -361,9 +365,7 @@ function handle(room, me, msg, ws) {
     tile.hot = 'ok';
     log(room, `${me.name} resolve ${label} ${n} ... ok`);
     if (tgt.tiles.every((t) => t.open)) {
-      tgt.alive = false;
-      log(room, `${tgt.name} exited with code 1`);
-      checkWin(room);
+      kill(room, tgt);
       if (room.winner) return;
     }
     room.phase = 'chain';
