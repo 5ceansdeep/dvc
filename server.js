@@ -8,13 +8,23 @@ const PORT = process.env.PORT || 3000;
 const HTML = path.join(__dirname, 'public', 'index.html');
 
 // 룰: ultraboardgames.com/davinci-code (Coda 기본판)
-// 타일 24장(흑 0-11, 백 0-11), 조커/스크램블 제외
+// 타일 26장: 흑 0-11, 백 0-11 + 흑백 조커 1장씩. 조커는 숫자가 없고 아무 자리에나 꽂는다
 // 배분: 2~3인 4장, 4~5인 3장 (5인은 공식 룰 없음 -> 4인 규칙 적용)
 const DEAL = { 2: 4, 3: 4, 4: 3, 5: 3 };
 const MAX = 5;
 
-const show = (t) => (t.color === 'B' ? 'd' : 'l') + t.n;
+const show = (t) => (t.color === 'B' ? 'd' : 'l') + (t.joker ? '*' : t.n);
 const cmp = (a, b) => a.n - b.n || (a.color === 'B' ? -1 : 1); // 동수면 흑이 왼쪽
+
+// 조커 자리는 그대로 두고 숫자 타일만 다시 줄 세운다
+function sortHand(p) {
+  const out = new Array(p.tiles.length);
+  p.tiles.forEach((t, i) => { if (t.joker) out[i] = t; });
+  const rest = p.tiles.filter((t) => !t.joker).sort(cmp);
+  let k = 0;
+  for (let i = 0; i < out.length; i++) if (!out[i]) out[i] = rest[k++];
+  p.tiles = out;
+}
 
 // ---- 요트 다이스 (같은 방, 'mode yacht') ----
 const CATS = ['1', '2', '3', '4', '5', '6', 'ch', '4k', 'fh', 'ss', 'ls', 'yc'];
@@ -40,7 +50,10 @@ const full = (p) => CATS.every((c) => (p.sheet || {})[c] !== undefined);
 
 function makeDeck() {
   const d = [];
-  for (const color of ['B', 'W']) for (let n = 0; n <= 11; n++) d.push({ n, color, open: false });
+  for (const color of ['B', 'W']) {
+    for (let n = 0; n <= 11; n++) d.push({ n, color, open: false });
+    d.push({ n: null, color, joker: true, open: false });
+  }
   for (let i = d.length - 1; i > 0; i--) {
     const j = crypto.randomInt(i + 1);
     [d[i], d[j]] = [d[j], d[i]];
@@ -109,8 +122,10 @@ function view(room, me) {
         hot: t.hot || null,
         // 판이 끝나면 전부 공개
         n: t.open || room.winner || (me && p.id === me.id) ? t.n : null,
+        j: (t.open || room.winner || (me && p.id === me.id)) && !!t.joker,
       })),
     })),
+    shot: room.shot || null,
     deck: room.deck.length,
     log: room.log.slice(-14),
   };
@@ -127,6 +142,8 @@ const err = (ws, m) => ws.send(JSON.stringify({ type: 'err', msg: m }));
 // 오답/시간초과 공통 벌칙: 버퍼가 있으면 공개하며 손에, 없으면 가장 왼쪽 비공개 공개
 function penalize(room, p) {
   p.errors = (p.errors || 0) + 1;
+  // 조커를 아직 안 꽂은 채로 시간이 지났으면 맨 끝에 꽂고 그걸 깐다
+  if (room.phase === 'place' && room.drawn && !p.tiles.includes(room.drawn)) p.tiles.push(room.drawn);
   const hit = room.drawn || p.tiles.find((t) => !t.open);
   if (hit) {
     hit.open = true;
@@ -180,17 +197,33 @@ function armTimer(room) {
 
 function autoDraw(room) {
   room.aim = null;
-  // 표시는 그 사람 차례가 다시 올 때까지 남긴다 (한 바퀴 동안 보임)
+  // 표시(shot 포함)는 그 사람 차례가 다시 올 때까지 남긴다 (한 바퀴 동안 보임)
   for (const t of cur(room).tiles) { t.fresh = false; t.hot = null; }
   const t = room.deck.length ? room.deck.pop() : null;
   if (t) {
     t.fresh = true;            // 이번에 받은 장 (손에 바로 꽂힘)
+    if (t.joker) {
+      // 조커는 숫자가 없다 -> 주인이 직접 자리를 고른다
+      room.phase = 'place';
+      room.drawn = t;
+      armTimer(room);
+      return;
+    }
     cur(room).tiles.push(t);
-    cur(room).tiles.sort(cmp);
+    sortHand(cur(room));
   }
   room.drawn = t;
   room.phase = 'guess';
   armTimer(room);
+}
+
+// 조커를 i 번째 자리에 꽂는다
+function placeJoker(room, i) {
+  const p = cur(room);
+  const t = room.drawn;
+  p.tiles.splice(Math.max(0, Math.min(i, p.tiles.length)), 0, t);
+  room.phase = 'guess';
+  log(room, `${p.name} patched slot ${i + 1}`);
 }
 
 // 요트: 차례가 오면 5개를 자동으로 한 번 굴려둔다 (남은 굴림 2회)
@@ -227,13 +260,17 @@ function startGame(room) {
     p.errors = 0;
     if (room.game === 'code') {
       for (let i = 0; i < DEAL[n]; i++) p.tiles.push(room.deck.pop());
-      p.tiles.sort(cmp);
+      // ponytail: 처음 받은 조커 자리는 서버가 무작위로 정한다 (시작 전에 고르게 하면 흐름이 길어짐)
+      const jok = p.tiles.filter((t) => t.joker);
+      p.tiles = p.tiles.filter((t) => !t.joker).sort(cmp);
+      for (const j of jok) p.tiles.splice(crypto.randomInt(p.tiles.length + 1), 0, j);
     }
   }
   room.started = true;
   room.winner = null;
   room.turn = 0;
   room.log = [];
+  room.shot = null;
   if (room.game === 'yacht') {
     yachtTurn(room);
     log(room, `> build start: ${n} nodes, 12 slots each`);
@@ -338,6 +375,14 @@ function handle(room, me, msg, ws) {
     return;
   }
 
+  if (msg.type === 'place') {
+    if (room.phase !== 'place') return err(ws, 'nothing to patch');
+    placeJoker(room, Number(msg.i) || 0);
+    return;
+  }
+
+  if (room.phase === 'place') return err(ws, 'patch the new frame first');
+
   if (msg.type === 'stop') {
     if (room.phase !== 'chain') return err(ws, 'nothing to commit');
     log(room, room.drawn ? `${me.name} commit (1 frame, private)` : `${me.name} commit`);
@@ -354,13 +399,16 @@ function handle(room, me, msg, ws) {
   const tile = tgt.tiles[msg.i];
   if (!tile) return err(ws, 'index out of range');
   if (tile.open) return err(ws, 'already resolved');
-  const n = Number(msg.n);
-  if (!Number.isInteger(n) || n < 0 || n > 11) return err(ws, 'value 0-11');
+  const jk = String(msg.n).toLowerCase() === 'j';     // 조커를 부른 경우
+  const n = jk ? 'j' : Number(msg.n);
+  if (!jk && (!Number.isInteger(n) || n < 0 || n > 11)) return err(ws, 'value 0-11 or j');
 
   room.aim = null;
   const label = `${tgt.name}[${msg.i + 1}${tile.color === 'B' ? 'd' : 'l'}]`;
+  // 누가 어느 칸에 뭐라고 불렀는지 모두에게 잠깐 보여준다
+  room.shot = { by: me.name, p: msg.p, i: msg.i, n: String(n), ok: jk ? !!tile.joker : tile.n === n };
 
-  if (tile.n === n) {
+  if (jk ? tile.joker : tile.n === n) {
     tile.open = true;
     tile.hot = 'ok';
     log(room, `${me.name} resolve ${label} ${n} ... ok`);

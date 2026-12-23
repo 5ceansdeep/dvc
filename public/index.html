@@ -76,6 +76,15 @@
   .row.dice::after, .row.dice::before{content:none}   /* 주사위엔 방향이 없다 */
   .tile:not(.open):hover{outline:1px dotted #6e6e6e; outline-offset:1px}
   .tile.aim{outline:1px solid var(--acc); outline-offset:1px}
+  /* 조커 꽂을 자리 */
+  .gap{font-size:var(--tile); color:var(--acc); cursor:pointer; padding:0 1px;
+    animation:blink 1.06s steps(1) infinite}
+  .gap:hover{background:var(--acc); color:#000}
+  /* 누가 뭐라고 불렀는지 */
+  #shotbox{position:fixed; z-index:8; display:none; transform:translate(-50%,-115%);
+    padding:0 4px; font-size:var(--tile); white-space:pre; pointer-events:none;
+    background:var(--bg); border:1px solid currentColor}
+  #shotbox.ok{color:var(--acc)} #shotbox.miss{color:var(--red)}
   /* 패가 늘어나면 한 줄에 들어가게 좁힌다 */
   /* 패가 길어지면 --k 로 줄여서 항상 한 줄에 */
   .row.big{gap:2px}
@@ -188,6 +197,7 @@ C:\Users\user&gt;<span class="acc">_</span></pre></div>
 </div>
 <svg id="link"></svg>
 <div id="bub"><div id="bubval"></div></div>
+<div id="shotbox"></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -250,7 +260,7 @@ function chat(name, text, to) {
 const SLOTS = ['s-top', 's-left', 's-right', 's-bl'];
 
 function tileHTML(t, pi, ti, mine) {
-  const num = t.n === null ? '??' : String(t.n).padStart(2, '0');
+  const num = t.j ? '**' : t.n === null ? '??' : String(t.n).padStart(2, '0');
   const cls = ['tile', t.color === 'W' ? 'w' : 'b'];
   if (t.open) cls.push('open');
   if (t.fresh) cls.push('fresh');
@@ -309,7 +319,11 @@ function seatHTML(p, i, slot) {
     + (!p.connected ? ' <span class="dim">(offline)</span>' : '');
   return `<div class="seat ${slot}" data-s="${i}"><h4><span class="${turn ? 'turn' : ''}">${head}</span></h4>`
     + `<div class="row${p.tiles.length > 5 ? ' big' : ''}" style="--k:${Math.min(1, 6 / Math.max(6, p.tiles.length)).toFixed(2)}">`
-    + `${p.tiles.map((t, j) => tileHTML(t, i, j, mine)).join('')}`
+    // 조커를 꽂을 자리 (내 차례, 내 줄에만)
+    + (mine && S.phase === 'place' && S.turn === S.you
+      ? p.tiles.map((t, j) => `<span class="gap" data-g="${j}">+</span>` + tileHTML(t, i, j, mine)).join('')
+        + `<span class="gap" data-g="${p.tiles.length}">+</span>`
+      : p.tiles.map((t, j) => tileHTML(t, i, j, mine)).join(''))
     + `</div></div>`;   // 커지는 방향 화살표는 .row::after (자리 안 먹음)
 }
 
@@ -381,6 +395,8 @@ function render() {
           : `<span class="btn${me && me.ready ? ' on' : ''}" data-cmd="ready">[ ${me && me.ready ? 'ok' : 'ready'} ]</span>`;
         return `nodes ready ${r}/${g.length}  ${btn}` + tail;
       })(),
+    !lobby() && myTurn && S.phase === 'place'
+      ? `<span class="acc">blank frame - pick a slot (+)</span>` : '',
     // 맞힌 뒤: 계속할지 끊을지 (원래 룰대로 둘 다 가능)
     !lobby() && myTurn && S.phase === 'chain'
       ? `<span class="acc">resolved - keep going or run 'stop'</span>` : '',
@@ -415,6 +431,7 @@ function render() {
   $('#ps1').className = myTurn ? 'acc' : '';
   if (sel) placeBubble(); else hideBubble();
   drawLink();
+  drawShot();
   spinDice();
 }
 
@@ -431,6 +448,20 @@ setInterval(() => {
 }, 250);
 
 /* ---------- 조준선 (누가 어느 칸을 보고 있는지 실시간) ---------- */
+// 방금 누가 어느 칸에 뭐라고 불렀는지 그 칸 위에 띄운다 (다음 차례까지 남음)
+function drawShot() {
+  const b = $('#shotbox');
+  const s = S && S.shot;
+  const to = s && document.querySelector(`[data-k="${s.p}-${s.i}"]`);
+  if (!to) { b.style.display = 'none'; return; }
+  const r = to.getBoundingClientRect();
+  b.className = s.ok ? 'ok' : 'miss';
+  b.textContent = `${s.by} ${s.n}`;
+  b.style.display = 'block';
+  b.style.left = r.left + r.width / 2 + 'px';
+  b.style.top = r.top + 'px';
+}
+
 function drawLink() {
   const sv = $('#link');
   const a = S && S.aim;
@@ -472,6 +503,8 @@ $('#head').addEventListener('click', (e) => {
 $('#table').addEventListener('click', (e) => {
   const die = e.target.closest('.tile.die');
   if (die) return send({ type: 'hold', i: [+die.dataset.d] });
+  const gap = e.target.closest('.gap');
+  if (gap) return send({ type: 'place', i: +gap.dataset.g });
   // 요트: 빈 칸을 눌러 고르고 Enter 로 확정 (같은 칸 다시 누르면 해제)
   const slot = e.target.closest('.slot');
   if (slot) {
@@ -489,7 +522,7 @@ $('#table').addEventListener('click', (e) => {
 
 function commit() {
   if (!sel || buf === '') { notice = 'value required'; return render(); }
-  send({ type: 'guess', p: sel.p, i: sel.i, n: +buf });
+  send({ type: 'guess', p: sel.p, i: sel.i, n: buf === 'j' ? 'j' : +buf });
   sel = null; buf = '';
 }
 
@@ -540,6 +573,7 @@ cd ABCD = join that task, cd (alone) = new task, copy = src url to clipboard
 copy app = link that opens straight in the installed window (after 'install')
 all nodes 'ready', then root runs 'start'
 click a frame, type the value, Enter.  asc order, dark before light on tie.
+blank frames (**) have no value: call them with j.  you place yours anywhere.
 ok -> keep resolving or 'stop'.  FAILED -> buffer flushed, lock passes.
 anything else you type is sent as a message.  w <n> <msg> = private.
 alias k <text> then !k = send it in one keystroke.  Esc = hide
@@ -549,8 +583,11 @@ addEventListener('keydown', (e) => {
   if (sel) { // 말풍선 활성 중엔 키패드 입력
     if (/^[0-9]$/.test(e.key)) {
       const next = (buf + e.key).slice(-2);
-      buf = (+next >= 0 && +next <= 11) ? String(+next) : e.key;
+      buf = (buf !== 'j' && +next >= 0 && +next <= 11) ? String(+next) : e.key;
       $('#bubval').textContent = buf; e.preventDefault(); return;
+    }
+    if (e.key === 'j' || e.key === 'J') {   // 조커를 부를 때
+      buf = 'j'; $('#bubval').textContent = buf; e.preventDefault(); return;
     }
     if (e.key === 'Backspace') { buf = ''; $('#bubval').textContent = ''; e.preventDefault(); return; }
     if (e.key === 'Enter') { commit(); render(); e.preventDefault(); return; }
@@ -713,7 +750,7 @@ function fly(from, to, text) {
   }, 600);
 }
 
-addEventListener('resize', () => { sel && placeBubble(); drawLink(); });
+addEventListener('resize', () => { sel && placeBubble(); drawLink(); drawShot(); });
 $('#con').addEventListener('scroll', () => sel && placeBubble());
 $('#cmd').focus();
 </script>
