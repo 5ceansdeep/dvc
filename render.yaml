@@ -3,6 +3,8 @@ services:
     name: dvc
     runtime: node
     plan: free
+    branch: main
+    autoDeploy: true          # main 에 푸시하면 알아서 배포
     buildCommand: npm ci --omit=dev
     startCommand: node server.js
     envVars:
