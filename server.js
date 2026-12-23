@@ -142,8 +142,6 @@ const err = (ws, m) => ws.send(JSON.stringify({ type: 'err', msg: m }));
 // 오답/시간초과 공통 벌칙: 버퍼가 있으면 공개하며 손에, 없으면 가장 왼쪽 비공개 공개
 function penalize(room, p) {
   p.errors = (p.errors || 0) + 1;
-  // 조커를 아직 안 꽂은 채로 시간이 지났으면 맨 끝에 꽂고 그걸 깐다
-  if (room.phase === 'place' && room.drawn && !p.tiles.includes(room.drawn)) p.tiles.push(room.drawn);
   const hit = room.drawn || p.tiles.find((t) => !t.open);
   if (hit) {
     hit.open = true;
@@ -202,28 +200,28 @@ function autoDraw(room) {
   const t = room.deck.length ? room.deck.pop() : null;
   if (t) {
     t.fresh = true;            // 이번에 받은 장 (손에 바로 꽂힘)
-    if (t.joker) {
-      // 조커는 숫자가 없다 -> 주인이 직접 자리를 고른다
-      room.phase = 'place';
-      room.drawn = t;
-      armTimer(room);
-      return;
-    }
     cur(room).tiles.push(t);
-    sortHand(cur(room));
+    // 조커는 숫자가 없으니 일단 아무 자리에나 넣는다. 자리는 차례 안에 옮길 수 있다
+    // (멈춰 세워서 고르게 하면 조커를 뽑은 게 남에게 들킨다)
+    if (t.joker) {
+      const p = cur(room);
+      p.tiles.pop();
+      p.tiles.splice(crypto.randomInt(p.tiles.length + 1), 0, t);
+    } else sortHand(cur(room));
   }
   room.drawn = t;
   room.phase = 'guess';
   armTimer(room);
 }
 
-// 조커를 i 번째 자리에 꽂는다
+// 이번에 받은 조커를 i 번째 자리로 옮긴다 (내 차례 동안 언제든)
 function placeJoker(room, i) {
   const p = cur(room);
-  const t = room.drawn;
+  const at = p.tiles.findIndex((t) => t.joker && t.fresh && !t.open);
+  if (at < 0) return false;
+  const [t] = p.tiles.splice(at, 1);
   p.tiles.splice(Math.max(0, Math.min(i, p.tiles.length)), 0, t);
-  room.phase = 'guess';
-  log(room, `${p.name} patched slot ${i + 1}`);
+  return true;
 }
 
 // 요트: 차례가 오면 5개를 자동으로 한 번 굴려둔다 (남은 굴림 2회)
@@ -371,17 +369,16 @@ function handle(room, me, msg, ws) {
   }
 
   if (msg.type === 'aim') {
-    room.aim = Number.isInteger(msg.p) ? { by: me.id, p: msg.p, i: msg.i } : null;
+    // v = 지금 치고 있는 값 (지웠다 다시 쓰는 것까지 그대로 중계)
+    room.aim = Number.isInteger(msg.p)
+      ? { by: me.id, p: msg.p, i: msg.i, v: String(msg.v || '').slice(0, 2) } : null;
     return;
   }
 
   if (msg.type === 'place') {
-    if (room.phase !== 'place') return err(ws, 'nothing to patch');
-    placeJoker(room, Number(msg.i) || 0);
+    if (!placeJoker(room, Number(msg.i) || 0)) return err(ws, 'nothing to patch');
     return;
   }
-
-  if (room.phase === 'place') return err(ws, 'patch the new frame first');
 
   if (msg.type === 'stop') {
     if (room.phase !== 'chain') return err(ws, 'nothing to commit');
@@ -406,7 +403,9 @@ function handle(room, me, msg, ws) {
   room.aim = null;
   const label = `${tgt.name}[${msg.i + 1}${tile.color === 'B' ? 'd' : 'l'}]`;
   // 누가 어느 칸에 뭐라고 불렀는지 모두에게 잠깐 보여준다
-  room.shot = { by: me.name, p: msg.p, i: msg.i, n: String(n), ok: jk ? !!tile.joker : tile.n === n };
+  room.shotSeq = (room.shotSeq || 0) + 1;
+  room.shot = { by: me.name, p: msg.p, i: msg.i, n: String(n), seq: room.shotSeq,
+    ok: jk ? !!tile.joker : tile.n === n };
 
   if (jk ? tile.joker : tile.n === n) {
     tile.open = true;

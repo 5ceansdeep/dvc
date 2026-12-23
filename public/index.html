@@ -85,6 +85,11 @@
     padding:0 4px; font-size:var(--tile); white-space:pre; pointer-events:none;
     background:var(--bg); border:1px solid currentColor}
   #shotbox.ok{color:var(--acc)} #shotbox.miss{color:var(--red)}
+  #shotbox.live{color:var(--fg); border-style:dashed}
+  #shotbox.live::after{content:"_"; animation:blink 1.06s steps(1) infinite}
+  /* 틀렸을 때 두 번 깜빡 */
+  @keyframes two{0%,100%{opacity:1}25%,75%{opacity:.1}}
+  .blink{animation:two .45s steps(1) 2 !important; outline:1px solid var(--red)}
   /* 칸에 올리면 어떤 모양이 필요한지 */
   #tip{position:fixed; z-index:9; display:none; transform:translate(-50%,-115%);
     background:#161616; border:1px solid #4a4a4a; padding:2px 5px; white-space:nowrap;
@@ -328,8 +333,8 @@ function seatHTML(p, i, slot) {
     + (!p.connected ? ' <span class="dim">(offline)</span>' : '');
   return `<div class="seat ${slot}" data-s="${i}"><h4><span class="${turn ? 'turn' : ''}">${head}</span></h4>`
     + `<div class="row${p.tiles.length > 5 ? ' big' : ''}" style="--k:${Math.min(1, 6 / Math.max(6, p.tiles.length)).toFixed(2)}">`
-    // 조커를 꽂을 자리 (내 차례, 내 줄에만)
-    + (mine && S.phase === 'place' && S.turn === S.you
+    // 이번에 받은 조커를 옮길 자리 (내 차례, 내 줄에만)
+    + (mine && S.turn === S.you && p.tiles.some((t) => t.j && t.fresh && !t.open)
       ? p.tiles.map((t, j) => `<span class="gap" data-g="${j}">+</span>` + tileHTML(t, i, j, mine)).join('')
         + `<span class="gap" data-g="${p.tiles.length}">+</span>`
       : p.tiles.map((t, j) => tileHTML(t, i, j, mine)).join(''))
@@ -432,8 +437,8 @@ function render() {
           : `<span class="btn${me && me.ready ? ' on' : ''}" data-cmd="ready">[ ${me && me.ready ? 'ok' : 'ready'} ]</span>`;
         return `nodes ready ${r}/${g.length}  ${btn}` + tail;
       })(),
-    !lobby() && myTurn && S.phase === 'place'
-      ? `<span class="acc">blank frame - pick a slot (+)</span>` : '',
+    !lobby() && myTurn && S.players.some((p) => p.id === S.you && p.tiles.some((t) => t.j && t.fresh && !t.open))
+      ? `<span class="acc">blank frame - slide it anywhere (+)</span>` : '',
     // 맞힌 뒤: 계속할지 끊을지 (원래 룰대로 둘 다 가능)
     !lobby() && myTurn && S.phase === 'chain'
       ? `<span class="acc">resolved - keep going or run 'stop'</span>` : '',
@@ -486,17 +491,28 @@ setInterval(() => {
 
 /* ---------- 조준선 (누가 어느 칸을 보고 있는지 실시간) ---------- */
 // 방금 누가 어느 칸에 뭐라고 불렀는지 그 칸 위에 띄운다 (다음 차례까지 남음)
+let lastShot = 0, blinkUntil = 0;
 function drawShot() {
   const b = $('#shotbox');
-  const s = S && S.shot;
-  const to = s && document.querySelector(`[data-k="${s.p}-${s.i}"]`);
+  const a = S && S.aim, s = S && S.shot;
+  // 치고 있는 중이면 그 값을 실시간으로, 아니면 방금 부른 값을
+  const who = a && (S.players.find((p) => p.id === a.by) || {}).name;
+  const cur = a ? { p: a.p, i: a.i, by: who || '?', n: a.v || '', live: true } : s;
+  const to = cur && document.querySelector(`[data-k="${cur.p}-${cur.i}"]`);
   if (!to) { b.style.display = 'none'; return; }
   const r = to.getBoundingClientRect();
-  b.className = s.ok ? 'ok' : 'miss';
-  b.textContent = `${s.by} ${s.n}`;
+  b.className = cur.live ? 'live' : cur.ok ? 'ok' : 'miss';
+  b.textContent = `${cur.by} ${cur.n}`;
   b.style.display = 'block';
   b.style.left = r.left + r.width / 2 + 'px';
   b.style.top = r.top + 'px';
+  // 틀렸으면 그 칸을 빨갛게 두 번 깜빡 (중간에 다시 그려져도 유지되게 시간으로 관리)
+  if (s && s.seq !== lastShot) {
+    lastShot = s.seq;
+    blinkUntil = s.ok ? 0 : Date.now() + 1200;
+    if (!s.ok) setTimeout(drawShot, 1250);
+  }
+  if (!cur.live && Date.now() < blinkUntil) { b.classList.add('blink'); to.classList.add('blink'); }
 }
 
 function drawLink() {
@@ -562,7 +578,7 @@ $('#table').addEventListener('click', (e) => {
   if (!t) return;
   sel = { p: +t.dataset.p, i: +t.dataset.i };
   buf = '';
-  send({ type: 'aim', p: sel.p, i: sel.i });
+  send({ type: 'aim', p: sel.p, i: sel.i, v: '' });
   render();
 });
 
@@ -627,15 +643,17 @@ drag one of your lines onto a node to throw it at them`;
 
 addEventListener('keydown', (e) => {
   if (sel) { // 말풍선 활성 중엔 키패드 입력
+    // 치는 걸 그대로 중계 (지웠다 다시 쓰는 것도 남들에게 보인다)
+    const relay = () => { $('#bubval').textContent = buf; send({ type: 'aim', p: sel.p, i: sel.i, v: buf }); };
     if (/^[0-9]$/.test(e.key)) {
       const next = (buf + e.key).slice(-2);
       buf = (buf !== 'j' && +next >= 0 && +next <= 11) ? String(+next) : e.key;
-      $('#bubval').textContent = buf; e.preventDefault(); return;
+      relay(); e.preventDefault(); return;
     }
     if (e.key === 'j' || e.key === 'J') {   // 조커를 부를 때
-      buf = 'j'; $('#bubval').textContent = buf; e.preventDefault(); return;
+      buf = 'j'; relay(); e.preventDefault(); return;
     }
-    if (e.key === 'Backspace') { buf = ''; $('#bubval').textContent = ''; e.preventDefault(); return; }
+    if (e.key === 'Backspace') { buf = ''; relay(); e.preventDefault(); return; }
     if (e.key === 'Enter') { commit(); render(); e.preventDefault(); return; }
     if (e.key === 'Escape') { sel = null; buf = ''; send({ type: 'aim', p: null }); render(); e.preventDefault(); return; }
   }
