@@ -322,7 +322,8 @@ function yachtHTML() {
   const aimCat = S.aim && S.aim.cat;
   const cells = CATS.map((c) => {
     const v = me && me.sheet[c];
-    if (v !== undefined) return `<b class="dim">${c} ${v}</b>`;
+    // 내가 이미 채운 칸이어도, 남이 거길 노리면 표시는 보여야 한다
+    if (v !== undefined) return `<b class="dim${aimCat === c ? ' aiming' : ''}">${c} ${v}</b>`;
     const pv = S.preview ? S.preview[c] : null;
     const cls = ['slot', myTurn ? '' : 'dim', aimCat === c ? 'aiming' : ''].filter(Boolean).join(' ');
     return `<b class="${cls}" data-c="${c}">${c} <span class="${pv ? 'yel' : 'dim'}">${pv == null ? '-' : pv}</span></b>`;
