@@ -224,10 +224,16 @@ if (APP) {
   document.body.classList.add('app');
   // 창을 키우면 원래 크기로 되돌림 (크롬이 막으면 CSS 고정 크기로만 유지됨)
   const W = 340, H = 300;
+  // 크기를 딱 못 맞추는 환경(배율 등)에서 resize -> fit -> resize 로 무한 루프가 돌면
+  // 렌더러가 죽는다. 오차를 허용하고 시도 횟수도 막는다
+  let tries = 0;
   const fit = () => {
-    if (outerWidth === W && outerHeight === H) return;
+    if (tries > 8) return;
+    if (Math.abs(outerWidth - W) < 10 && Math.abs(outerHeight - H) < 10) return;
+    tries++;
     try { resizeTo(W, H); } catch { /* 브라우저가 막으면 CSS 고정 크기로만 유지 */ }
   };
+  window.refit = () => { tries = 0; fit(); };
   // 설치해서 띄운 창은 크롬이 저장해둔 크기로 열린다. 열리고 나서도 몇 번 더 줄인다
   fit();
   addEventListener('load', fit);
@@ -704,10 +710,7 @@ $('#cmd').addEventListener('keydown', (e) => {
   if (k === 'copy' || k === 'cp') return copyUrl(/^app$/i.test(a[0] || ''));
   if (k === 'install' || k === 'detach') return detach();
   // 창이 커졌을 때 다시 cmd 창 크기로
-  if (k === 'fit') {
-    try { resizeTo(340, 300); } catch {}
-    return;
-  }
+  if (k === 'fit') { if (window.refit) refit(); else { try { resizeTo(340, 300); } catch {} } return; }
   // 단축키: 이 브라우저에만 저장, 남에게 안 보임
   if (k === 'alias') {
     if (a.length >= 2) alias[a[0].toLowerCase()] = a.slice(1).join(' ');
