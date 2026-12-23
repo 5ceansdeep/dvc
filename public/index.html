@@ -154,9 +154,12 @@
   .drop{outline:1px dashed var(--fg); outline-offset:2px}
   .fly{position:fixed; z-index:20; pointer-events:none; white-space:pre;
     color:var(--yel); text-shadow:0 0 6px #000, 0 0 2px #000;
-    transform:translate(-50%,0); transition:transform .9s cubic-bezier(.35,-.3,.75,1)}
+    transform:translate(-50%,0); transition:transform .6s cubic-bezier(.35,-.3,.75,1)}
   /* 끌 때 따라다니는 그림 (줄 전체 말고 말만) */
   .fly.drag{left:-9999px; top:0; transform:none; transition:none}
+  /* 떨어진 뒤에도 읽을 시간을 준다 (날아가기 0.6 + 머무르기 0.9 = 1.5초) */
+  .fly.land{animation:fade .9s ease-in forwards}
+  @keyframes fade{0%,55%{opacity:1}100%{opacity:0}}
   .px{position:fixed; width:3px; height:3px; background:var(--yel); z-index:20;
     pointer-events:none; animation:px .65s ease-out forwards}
   @keyframes px{to{transform:translate(var(--dx),var(--dy)); opacity:0}}
@@ -695,15 +698,19 @@ function fly(from, to, text) {
   d.style.left = x1 + 'px';
   d.style.top = r1.top + 'px';
   document.body.append(d);
+  // 던질 때마다 떨어지는 자리를 조금씩 비껴서 (여러 개 겹쳐도 다 읽히게)
+  const jx = (Math.random() * 2 - 1) * 26, jy = (Math.random() * 2 - 1) * 16;
+  const deg = (Math.random() * 2 - 1) * 20;
   requestAnimationFrame(() => {
-    d.style.transform = `translate(calc(-50% + ${x2 - x1}px), ${r2.top - r1.top}px) rotate(14deg)`;
+    d.style.transform = `translate(calc(-50% + ${x2 - x1 + jx}px), ${r2.top - r1.top + jy}px) rotate(${deg.toFixed(1)}deg)`;
   });
   setTimeout(() => {
-    d.remove();
-    burst(x2, r2.top + r2.height / 2);
+    burst(x2 + jx, r2.top + r2.height / 2 + jy);
     document.body.classList.add('shake');
     setTimeout(() => document.body.classList.remove('shake'), 320);
-  }, 900);
+    d.classList.add('land');            // 떨어진 자리에 2초쯤 남았다가 사라짐
+    setTimeout(() => d.remove(), 900);
+  }, 600);
 }
 
 addEventListener('resize', () => { sel && placeBubble(); drawLink(); });
