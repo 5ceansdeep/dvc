@@ -153,7 +153,7 @@
   .throwable{cursor:grab}
   .drop{outline:1px dashed var(--fg); outline-offset:2px}
   .fly{position:fixed; z-index:20; pointer-events:none; white-space:pre;
-    background:#161616; border:1px solid var(--yel); color:var(--yel); padding:0 4px;
+    color:var(--yel); text-shadow:0 0 6px #000, 0 0 2px #000;
     transform:translate(-50%,0); transition:transform .42s cubic-bezier(.4,-.25,.8,1)}
   .px{position:fixed; width:3px; height:3px; background:var(--yel); z-index:20;
     pointer-events:none; animation:px .65s ease-out forwards}
@@ -679,7 +679,8 @@ function fly(from, to, text) {
   const x1 = r1.left + r1.width / 2, x2 = r2.left + r2.width / 2;
   const d = document.createElement('div');
   d.className = 'fly';
-  d.textContent = text.slice(0, 24);
+  // 돌멩이처럼 깎아서 던진다
+  d.textContent = '˗ˏˋ ' + text.slice(0, 20) + ' ˎˊ˗';
   d.style.left = x1 + 'px';
   d.style.top = r1.top + 'px';
   document.body.append(d);
