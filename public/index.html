@@ -154,7 +154,9 @@
   .drop{outline:1px dashed var(--fg); outline-offset:2px}
   .fly{position:fixed; z-index:20; pointer-events:none; white-space:pre;
     color:var(--yel); text-shadow:0 0 6px #000, 0 0 2px #000;
-    transform:translate(-50%,0); transition:transform .42s cubic-bezier(.4,-.25,.8,1)}
+    transform:translate(-50%,0); transition:transform .9s cubic-bezier(.35,-.3,.75,1)}
+  /* 끌 때 따라다니는 그림 (줄 전체 말고 말만) */
+  .fly.drag{left:-9999px; top:0; transform:none; transition:none}
   .px{position:fixed; width:3px; height:3px; background:var(--yel); z-index:20;
     pointer-events:none; animation:px .65s ease-out forwards}
   @keyframes px{to{transform:translate(var(--dx),var(--dy)); opacity:0}}
@@ -635,6 +637,13 @@ $('#say').addEventListener('dragstart', (e) => {
   if (!t) return;
   dragText = t.dataset.t;
   e.dataTransfer.setData('text/plain', dragText);
+  // 끌려오는 그림은 말 내용만 (시각·태그까지 끌려오면 너무 길다)
+  const g = document.createElement('div');
+  g.className = 'fly drag';
+  g.textContent = stone(dragText);
+  document.body.append(g);
+  e.dataTransfer.setDragImage(g, g.offsetWidth / 2, g.offsetHeight / 2);
+  setTimeout(() => g.remove(), 0);
 });
 const unmark = () => document.querySelectorAll('.drop').forEach((n) => n.classList.remove('drop'));
 // 히트박스 = 이름표 + 그 사람 칸 묶음 전체
@@ -656,6 +665,8 @@ $('#table').addEventListener('drop', (e) => {
   if (S.players[to] && S.players[to].id !== S.you) send({ type: 'throw', to, text });
 });
 
+// 돌멩이처럼 깎은 모양
+const stone = (t) => '˗ˏˋ ' + t.slice(0, 20) + ' ˎˊ˗';
 const seatEl = (i) => {
   const n = document.querySelector(`[data-s="${i}"]`);
   return n && (n.querySelector('h4') || n);
@@ -680,8 +691,7 @@ function fly(from, to, text) {
   const x1 = r1.left + r1.width / 2, x2 = r2.left + r2.width / 2;
   const d = document.createElement('div');
   d.className = 'fly';
-  // 돌멩이처럼 깎아서 던진다
-  d.textContent = '˗ˏˋ ' + text.slice(0, 20) + ' ˎˊ˗';
+  d.textContent = stone(text);
   d.style.left = x1 + 'px';
   d.style.top = r1.top + 'px';
   document.body.append(d);
@@ -693,7 +703,7 @@ function fly(from, to, text) {
     burst(x2, r2.top + r2.height / 2);
     document.body.classList.add('shake');
     setTimeout(() => document.body.classList.remove('shake'), 320);
-  }, 420);
+  }, 900);
 }
 
 addEventListener('resize', () => { sel && placeBubble(); drawLink(); });
