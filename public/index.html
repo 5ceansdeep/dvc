@@ -112,14 +112,16 @@
 
   /* ---- 중앙 더미 ---- */
   .deckbox{text-align:center; line-height:1.3}
+  .deckbox .tile{display:inline-block; margin-top:2px}
 
   /* ---- 요트 ---- */
-  .tile.die{background:#f2f2f2; color:#0c0c0c; padding:0 5px}
+  .tile.die{background:#f2f2f2; color:#0c0c0c; padding:3px 8px; font-size:calc(var(--tile) * 1.1)}
   .tile.die.held{background:#1a1a1a; color:var(--yel); outline:1px solid var(--yel)}
-  #sheet{display:grid; grid-template-columns:repeat(6,1fr); gap:1px 4px; margin-top:4px; text-align:center}
-  #sheet b{font-weight:400}
-  #sheet .slot{cursor:pointer}
-  #sheet .slot:hover{outline:1px dotted #6e6e6e}
+  #sheet{display:grid; grid-template-columns:repeat(6,1fr); gap:3px 3px; margin-top:5px; text-align:center}
+  /* 칸 전체가 눌리게 (글자만 누르면 잘 안 맞는다) */
+  #sheet b{display:block; font-weight:400; padding:3px 1px; border:1px solid transparent}
+  #sheet .slot{cursor:pointer; border-color:#2b2b2b}
+  #sheet .slot:hover{border-color:#6e6e6e; background:#161616}
   /* 지금 누가 노리고 있는 칸 */
   #sheet .aiming{outline:1px solid var(--acc); color:var(--acc)}
   /* 슬롯머신처럼 위아래로 튀는 주사위 */
@@ -451,8 +453,12 @@ function render() {
 
   const me = S.players.find((p) => p.id === S.you);
   const others = S.players.map((p, i) => [p, i]).filter(([p]) => p.id !== S.you);
+  // 꽂기 전엔 손에 없으니, 받은 장을 가운데에 보여준다 (나만 보임)
+  const got = S.slots && S.drawn
+    ? `<div class="tile ${S.drawn.color === 'W' ? 'w' : 'b'} fresh">`
+      + `${S.drawn.joker ? '**' : String(S.drawn.n).padStart(2, '0')}</div>` : '';
   const deck = lobby() ? '<div class="seat s-deck"></div>' : `<div class="seat s-deck deckbox">`
-    + `<div class="dim">QUEUE ${S.deck}</div>`
+    + `<div class="dim">QUEUE ${S.deck}</div>${got}`
     + `</div>`;
 
   $('#table').innerHTML = S.game === 'yacht' && !lobby() ? yachtHTML()
