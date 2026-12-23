@@ -73,6 +73,7 @@
     border-top:1px solid #4a4a4a}
   .row:not(:empty)::before{content:""; position:absolute; right:4px; bottom:0;
     border:3px solid transparent; border-left:5px solid #4a4a4a}
+  .row.dice::after, .row.dice::before{content:none}   /* 주사위엔 방향이 없다 */
   .tile:not(.open):hover{outline:1px dotted #6e6e6e; outline-offset:1px}
   .tile.aim{outline:1px solid var(--acc); outline-offset:1px}
   /* 패가 늘어나면 한 줄에 들어가게 좁힌다 */
@@ -286,6 +287,7 @@ function seatHTML(p, i, slot) {
     + (lobby() && p.id !== S.host
       ? (p.ready ? ' <span class="acc">[ok]</span>' : ' <span class="dim">[  ]</span>')
       : '')
+    + (S.game === 'yacht' && S.started ? ` <span class="acc">${p.total}</span>` : '')
     + (p.errors ? ` <span class="red">${p.errors} err</span>` : '')
     + (!p.alive ? ' <span class="red">exit 1</span>' : '')
     + (!p.connected ? ' <span class="dim">(offline)</span>' : '');
@@ -305,6 +307,7 @@ function yachtHTML() {
   const names = S.players.map((p, i) => `<span data-s="${i}" class="${p.id === S.turn ? 'turn' : p.id === S.you ? '' : 'dim'}">`
     + `[${i + 1}] ${esc(p.name)} ${p.total}</span>`).join('  ');
   const dice = S.dice.map((d, i) => `<div class="tile die${S.held[i] ? ' held' : ''}" data-d="${i}">${d}</div>`).join('');
+  // 주사위 줄에는 "커지는 방향" 화살표가 의미 없다
   const cells = CATS.map((c) => {
     const v = me && me.sheet[c];
     if (v !== undefined) return `<b class="dim">${c} ${v}</b>`;
@@ -312,7 +315,7 @@ function yachtHTML() {
     return `<b class="${myTurn ? '' : 'dim'}">${c} <span class="${pv ? 'yel' : 'dim'}">${pv == null ? '-' : pv}</span></b>`;
   }).join('');
   return `<div class="seat s-me"><h4>${names}</h4>`
-    + `<div class="row">${dice}</div>`
+    + `<div class="row dice">${dice}</div>`
     + `<div id="sheet">${cells}</div></div>`;
 }
 
