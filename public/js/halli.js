@@ -3,14 +3,14 @@
 const HUE = ['#e05561', '#d19a66', '#e5c07b', '#98c379', '#61afef', '#7b8cde', '#c678dd'];
 const HUENAME = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
 // 카드: 종류는 글자 + ASCII 농도, 개수는 기호 반복 (색 안 씀)
-const HMARK = { ERR: '#', WARN: '=', INFO: ':', DBG: '.' };
+const HMARK = { ERR: '@', WARN: '#', INFO: '%', DBG: '&' };
 const HCLS = { ERR: 'e', WARN: 'w', INFO: 'i', DBG: 'd' };
 
 // 기호만. 종류와 기호는 항상 짝이 고정이다 (ERR #, WARN =, INFO :, DBG .)
 function cardHTML(c) {
   if (!c) return '<span class="dim">-</span>';
   return `<span class="ty">${c.ty}</span> <span class="blk ${HCLS[c.ty]}">`
-    + `${HMARK[c.ty].repeat(c.n)}</span>`;
+    + `${esc(HMARK[c.ty].repeat(c.n))}</span>`;
 }
 
 function halliHTML() {
