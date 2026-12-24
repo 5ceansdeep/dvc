@@ -60,6 +60,8 @@
   /* 확정된 값은 한 칸 내려서 취소선 (아직 안 깐 칸과 확실히 구분) */
   .tile.open{transform:translateY(3px); cursor:default; opacity:.45; text-decoration:line-through}
   /* 작은 수가 어느 쪽인지 */
+  .cell{display:flex; flex-direction:column; align-items:center}
+  .idx{font-size:calc(var(--tile) * .78); color:var(--dim); line-height:1.05}
   /* 모든 줄 아래에 "오른쪽으로 갈수록 큰 수" 화살표. 자리를 안 먹어서 줄이 안 접힌다 */
   .row:not(:empty)::after{content:""; position:absolute; left:4px; right:9px; bottom:2px;
     border-top:1px solid #4a4a4a}
@@ -107,6 +109,8 @@
   .deckbox .tile{display:inline-block; margin-top:2px}
 
   /* ---- 요트 ---- */
+  .dcell{text-align:center}
+  .dcell .lk{font-size:calc(var(--tile) * .6); color:var(--hi); line-height:1.1; height:1.1em}
   .tile.die{background:#f2f2f2; color:#0c0c0c; padding:3px 8px; font-size:calc(var(--tile) * 1.1)}
   .tile.die.held{background:#1a1a1a; color:var(--yel); outline:1px solid var(--yel)}
   #sheet{display:grid; grid-template-columns:repeat(6,1fr); gap:3px 3px; margin-top:5px; text-align:center}
@@ -116,6 +120,8 @@
   #sheet .slot:hover{border-color:#6e6e6e; background:#161616}
   /* 지금 누가 노리고 있는 칸 */
   #sheet .aiming{outline:1px solid var(--acc); color:var(--acc)}
+  /* 방금 적힌 점수 (2초) */
+  #sheet .hot{outline:1px solid var(--acc); color:var(--acc)}
   /* 슬롯머신처럼 위아래로 튀는 주사위 */
   @keyframes roll{from{transform:translateY(-40%)}to{transform:translateY(40%)}}
   .tile.die.spin{animation:roll .09s linear infinite; background:#e0e0e0}

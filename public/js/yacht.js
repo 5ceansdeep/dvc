@@ -1,4 +1,19 @@
 /* ---------- 요트 다이스 ---------- */
+// 방금 적힌 칸을 2초 초록으로 (누가 뭘 먹었는지 바로 보이게)
+let seenSheet = {}, freshCell = null;
+function markFresh() {
+  if (!S || S.game !== 'yacht') { seenSheet = {}; freshCell = null; return; }
+  for (const p of S.players) {
+    const was = seenSheet[p.id] || {};
+    for (const c of CATS) {
+      if (p.sheet[c] !== undefined && was[c] === undefined && Object.keys(was).length) {
+        freshCell = { id: p.id, c, until: Date.now() + 2000 };
+        setTimeout(render, 2100);
+      }
+    }
+    seenSheet[p.id] = { ...p.sheet };
+  }
+}
 const CATS = ['1', '2', '3', '4', '5', '6', 'ch', '4k', 'fh', 'ss', 'ls', 'yc'];
 function yachtHTML() {
   const me = S.players.find((p) => p.id === S.you);
@@ -9,18 +24,20 @@ function yachtHTML() {
   const names = S.players.map((p, i) => `<span data-s="${i}" class="`
     + `${p.id === S.turn ? 'turn' : p.id === S.you ? '' : 'dim'}">`
     + `[${i + 1}] ${esc(p.name)} ${p.total}</span>`).join('  ');
-  const dice = S.dice.map((d, i) => `<div class="tile die${S.held[i] ? ' held' : ''}" data-d="${i}">${d}</div>`).join('');
+  const dice = S.dice.map((d, i) => `<div class="dcell"><div class="tile die${S.held[i] ? ' held' : ''}" data-d="${i}">${d}</div>`
+    + `<div class="lk">${S.held[i] ? 'LOCK' : ''}</div></div>`).join('');
   // 주사위 줄에는 "커지는 방향" 화살표가 의미 없다
   const aimCat = S.aim && S.aim.cat;
   const cells = CATS.map((c) => {
     const v = who && who.sheet[c];
     // 내가 이미 채운 칸이어도, 남이 거길 노리면 표시는 보여야 한다
-    if (v !== undefined) return `<b class="dim${aimCat === c ? ' aiming' : ''}">${c} ${v}</b>`;
+    const hot = freshCell && freshCell.id === who.id && freshCell.c === c && Date.now() < freshCell.until;
+    if (v !== undefined) return `<b class="dim${aimCat === c ? ' aiming' : ''}${hot ? ' hot' : ''}">${c} ${v}</b>`;
     // 남의 차례엔 그 사람 빈 칸만 보여준다 (노리는 칸은 초록)
     if (!mySheet) return `<b class="dim${aimCat === c ? ' aiming' : ''}">${c} <span class="dim">-</span></b>`;
     const pv = S.preview ? S.preview[c] : null;
     const cls = ['slot', myTurn ? '' : 'dim', aimCat === c ? 'aiming' : ''].filter(Boolean).join(' ');
-    return `<b class="${cls}" data-c="${c}">${c} <span class="${pv ? 'yel' : 'dim'}">${pv == null ? '-' : pv}</span></b>`;
+    return `<b class="${cls}" data-c="${c}">${c} <span class="${pv ? 'yel' : 'dim'}">${pv == null ? '-' : pv > 0 ? '+' + pv : '0'}</span></b>`;
   }).join('');
   return `<div class="seat s-me"><h4>${names}</h4>`
     + `<div class="row dice">${dice}</div>`

@@ -8,7 +8,9 @@ function tileHTML(t, pi, ti, mine) {
   if (t.hot) cls.push('hot-' + t.hot);
   if (sel && sel.p === pi && sel.i === ti) cls.push('aim');
   const d = (!t.open && !mine ? ` data-p="${pi}" data-i="${ti}"` : '') + ` data-k="${pi}-${ti}"`;
-  return `<div class="${cls.join(' ')}"${d}>${num}</div>`;
+  // 칸 밑에 번호 (채팅으로 "3번" 하거나 g 2 3 7 칠 때 그대로 쓰는 번호)
+  return `<div class="cell"><div class="${cls.join(' ')}"${d}>${num}</div>`
+    + `<div class="idx">${ti + 1}</div></div>`;
 }
 
 // 서버는 최근 14줄만 보낸다. 겹치는 꼬리를 찾아 새로 생긴 줄만 이어붙인다
@@ -55,6 +57,9 @@ function seatHTML(p, i, slot) {
       ? (p.ready ? ' <span class="acc">[ok]</span>' : ' <span class="dim">[  ]</span>')
       : '')
     + (S.game === 'yacht' && S.started ? ` <span class="acc">${p.total}</span>` : '')
+    // 몇 장 남았는지 (안 깐 수 / 전체)
+    + (S.game === 'code' && S.started && p.tiles.length
+      ? ` <span class="dim">${p.tiles.filter((t) => !t.open).length}/${p.tiles.length}</span>` : '')
     + (p.errors ? ` <span class="red">${p.errors} err</span>` : '')
     + (!p.alive ? ' <span class="red">exit 1</span>' : '')
     + (!p.connected ? ' <span class="dim">(offline)</span>' : '');

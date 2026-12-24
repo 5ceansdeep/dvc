@@ -1,24 +1,35 @@
 const $ = (s) => document.querySelector(s);
 const APP = location.hash === '#app' || matchMedia('(display-mode: standalone)').matches;
+
+// 게임마다 창 크기가 다르다 (요트는 점수표, 할리갈리는 커서 움직일 공간이 필요)
+const SIZES = { code: [340, 300], yacht: [520, 420], halli: [560, 440] };
+let W = 340, H = 300, tries = 0;
+// 크기를 딱 못 맞추는 환경(배율 등)에서 resize -> fit -> resize 로 무한 루프가 돌면
+// 렌더러가 죽는다. 오차를 허용하고 시도 횟수도 막는다
+function fit() {
+  if (!APP || tries > 8) return;
+  if (Math.abs(outerWidth - W) < 12 && Math.abs(outerHeight - H) < 12) return;
+  tries++;
+  try { resizeTo(W, H); } catch { /* 브라우저가 막으면 CSS 고정 크기로만 유지 */ }
+}
+// 모드가 바뀌면 창도 따라 바뀐다
+function sizeFor(game) {
+  const [w, h] = SIZES[game] || SIZES.code;
+  if (w === W && h === H) return;
+  [W, H] = [w, h];
+  tries = 0;
+  document.documentElement.style.setProperty('--win-w', w + 'px');
+  document.documentElement.style.setProperty('--win-h', h - 4 + 'px');
+  fit();
+  for (const ms of [60, 250, 700]) setTimeout(fit, ms);
+}
+window.refit = () => { tries = 0; fit(); };
 if (APP) {
   document.body.classList.add('app');
-  // 창을 키우면 원래 크기로 되돌림 (크롬이 막으면 CSS 고정 크기로만 유지됨)
-  const W = 340, H = 300;
-  // 크기를 딱 못 맞추는 환경(배율 등)에서 resize -> fit -> resize 로 무한 루프가 돌면
-  // 렌더러가 죽는다. 오차를 허용하고 시도 횟수도 막는다
-  let tries = 0;
-  const fit = () => {
-    if (tries > 8) return;
-    if (Math.abs(outerWidth - W) < 10 && Math.abs(outerHeight - H) < 10) return;
-    tries++;
-    try { resizeTo(W, H); } catch { /* 브라우저가 막으면 CSS 고정 크기로만 유지 */ }
-  };
-  window.refit = () => { tries = 0; fit(); };
   // 설치해서 띄운 창은 크롬이 저장해둔 크기로 열린다. 열리고 나서도 몇 번 더 줄인다
   fit();
   addEventListener('load', fit);
   addEventListener('resize', fit);
-  // 크롬이 저장해둔 큰 크기로 열렸다가 뒤늦게 복원하는 경우가 있어 몇 번 더 시도
   for (const ms of [50, 200, 600, 1500]) setTimeout(fit, ms);
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

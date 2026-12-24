@@ -64,6 +64,7 @@ function render() {
   drawShot();
   showTip(null);   // 판이 다시 그려지면 설명 풍선은 닫는다
   spinDice();
+  markFresh();
 }
 
 // 남은 시간 (서버 상태 받은 시각 기준)

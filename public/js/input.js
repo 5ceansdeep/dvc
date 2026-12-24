@@ -1,6 +1,6 @@
 // 점수판 칸에 올리면 필요한 모양이 뜬다 (클릭해도 같이 뜸)
 $('#table').addEventListener('mouseover', (e) => {
-  const cell = e.target.closest('#sheet b');
+  const cell = e.target.closest('#sheet [data-c]');
   showTip(cell, cell && (cell.dataset.c || cell.textContent.trim().split(' ')[0]));
 });
 $('#table').addEventListener('mouseleave', () => showTip(null));
@@ -14,7 +14,7 @@ $('#head').addEventListener('click', (e) => {
 $('#table').addEventListener('click', (e) => {
   const die = e.target.closest('.tile.die');
   if (die) return send({ type: 'hold', i: [+die.dataset.d] });
-  const cell = e.target.closest('#sheet b');
+  const cell = e.target.closest('#sheet [data-c]');
   if (cell) showTip(cell, cell.dataset.c || cell.textContent.trim().split(' ')[0]);
   const gap = e.target.closest('.gap');
   if (gap) return send({ type: 'place', i: +gap.dataset.g });
