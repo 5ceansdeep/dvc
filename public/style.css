@@ -198,42 +198,42 @@
 /* ---------- 할리갈리 ---------- */
 body.halli #con{overflow:hidden}
 body.halli #table{display:block; flex:1 1 auto; min-height:0; margin:10px 0 4px}
-body.halli #stream{flex:0 0 auto; min-height:0; max-height:5.4em}
-#grid{position:relative; height:100%; min-height:200px}
-.pane{position:absolute; border:1px solid var(--line); padding:3px 6px 4px; display:flex; flex-direction:column}
-.pane .cap{position:absolute; top:-0.7em; left:6px; background:var(--bg); padding:0 4px;
-  color:var(--dim); font-size:.86em; white-space:nowrap}
+body.halli #stream{flex:0 0 auto; min-height:0; max-height:4.6em}
+#grid{display:flex; flex-direction:column; height:100%; gap:12px; min-height:200px}
+/* 카드 칸: 전원 같은 크기, 한 줄 */
+.panes{flex:0 0 auto; display:grid; gap:8px; grid-template-columns:repeat(3,1fr)}
+.panes.n2{grid-template-columns:repeat(2,1fr)}
+.panes.n4{grid-template-columns:repeat(4,1fr)}
+.panes.n5{grid-template-columns:repeat(5,1fr)}
+.pane{position:relative; border:1px solid var(--line); padding:4px 5px 3px;
+  display:flex; flex-direction:column; height:5.6em}
+.pane .cap{position:absolute; top:-.7em; left:5px; background:var(--bg); padding:0 4px;
+  color:var(--dim); font-size:.8em; white-space:nowrap}
 .pane.on{border-color:var(--acc)}
-.pane.mine{border-color:#4a4a4a}
+.pane.mine{border-color:#6e6e6e}
 .pane.mine .cap{color:var(--fg)}
 .pane.out{opacity:.4}
-.pane .card{flex:1; display:flex; align-items:center; justify-content:center; white-space:nowrap; font-size:1.9em; letter-spacing:1px}
-.pane .foot{display:flex; justify-content:space-between; align-items:flex-end}
-.pane .card .ty{color:var(--dim); margin-right:.35em}
-.pane .deck{font-size:.86em}
-.blk{letter-spacing:2px; margin-right:.5em}
-.blk.e{color:#f2f2f2} .blk.w{color:#cccccc} .blk.i{color:#9a9a9a} .blk.d{color:#6e6e6e}
-.flip{display:inline-block; border:1px solid var(--acc); color:var(--acc); padding:0 6px;
-  margin-top:2px; cursor:pointer; font-size:.9em; position:relative; z-index:4; background:var(--bg)}
+.pane .card{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center}
+.pane .card .line{display:flex; align-items:baseline; gap:.35em}
+.pane .card .ty{color:var(--dim); font-size:.86em}
+.pane .card .num{font-size:1.9em; color:var(--hi); line-height:1}
+.pane .card .blk{letter-spacing:2px; line-height:1; font-size:.9em}
+.pane .foot{display:flex; justify-content:space-between; align-items:flex-end; font-size:.8em}
+.blk.e{color:#f2f2f2} .blk.w{color:#c0c0c0} .blk.i{color:#8f8f8f} .blk.d{color:#6a6a6a}
+.flip{border:1px solid var(--acc); color:var(--acc); padding:0 5px; cursor:pointer}
 .flip:hover{background:var(--acc); color:#000}
 .flip.off{border-color:#3a3a3a; color:#3a3a3a; cursor:default}
 .flip.off:hover{background:none; color:#3a3a3a}
-/* 자리 (전원 동일 배치여야 커서 좌표가 같은 뜻이 된다) */
-#grid.n2 .p1{left:0; top:18px; width:46%; height:36%}
-#grid.n2 .p2{left:0; bottom:0; width:100%; height:40%}
-#grid .p1{left:0; top:18px; width:46%; height:36%}
-#grid .p2{right:0; top:18px; width:46%; height:36%}
-#grid .p3{left:0; bottom:0; width:46%; height:40%}
-#grid .p4{right:0; bottom:0; width:46%; height:40%}
-#grid .p5{left:27%; top:46%; width:46%; height:30%}
-#grid.n3 .p3{left:0; bottom:0; width:100%; height:40%}
-/* ACK: 매 장마다 자리가 바뀐다 */
-#ack{position:absolute; transform:translate(-50%,-50%); border:1px dashed #6e6e6e;
-  color:#8a8a8a; padding:1px 9px; background:var(--bg); cursor:pointer; user-select:none; z-index:3}
+/* 벨 구역: 여기 안에서만 자리가 바뀐다. 카드를 가리지 않는다 */
+#zone{position:relative; flex:1 1 auto; border:1px dashed var(--line); min-height:90px; overflow:hidden}
+#zone > .cap{position:absolute; top:-.7em; left:8px; background:var(--bg); padding:0 4px;
+  color:#4a4a4a; font-size:.8em}
+#ack{position:absolute; transform:translate(-50%,-50%); border:1px solid #6e6e6e;
+  color:#b4b4b4; padding:2px 12px; background:var(--bg); cursor:pointer; user-select:none}
 #ack:hover{border-color:var(--fg); color:var(--fg)}
 #ack.lock{border-color:#3a3a3a; color:#3a3a3a; cursor:default}
 /* 남의 커서 */
 .cur{position:absolute; white-space:nowrap; pointer-events:none; color:var(--fg);
   font-size:.76em; opacity:.85; transition:left .07s linear, top .07s linear; z-index:5}
 .cur.me{color:var(--acc)}
-.cur i{font-style:normal; color:#5a5a5a; font-size:.85em}
+.cur i{font-style:normal; color:#5a5a5a}

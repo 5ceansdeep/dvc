@@ -3,39 +3,38 @@
 const HMARK = { ERR: '#', WARN: '=', INFO: ':', DBG: '.' };
 const HCLS = { ERR: 'e', WARN: 'w', INFO: 'i', DBG: 'd' };
 
+// 숫자를 크게, 기호는 그 아래 작게 (합이 5인지 보는 게 제일 빨라야 한다)
 function cardHTML(c) {
-  if (!c) return '<span class="dim">-</span>';
-  return `<span class="ty">${c.ty}</span> <span class="blk ${HCLS[c.ty]}">`
-    + `${HMARK[c.ty].repeat(c.n)}</span> <span class="dim">${c.n}</span>`;
+  if (!c) return '<span class="num dim">-</span>';
+  return `<div class="line"><span class="ty">${c.ty}</span><span class="num">${c.n}</span></div>`
+    + `<div class="blk ${HCLS[c.ty]}">${HMARK[c.ty].repeat(c.n)}</div>`;
 }
 
 function halliHTML() {
-  const meIdx = S.players.findIndex((p) => p.id === S.you);
-  const pane = (p, i, cls) => `<div class="pane ${cls}${p.id === S.turn ? ' on' : ''}`
+  // 카드 칸은 전원 같은 크기로 한 줄에, 벨은 아래 전용 구역에 (카드를 가리지 않게)
+  const pane = (p, i) => `<div class="pane${p.id === S.turn ? ' on' : ''}`
     + `${p.id === S.you ? ' mine' : ''}${!p.alive ? ' out' : ''}" data-s="${i}">`
-    + `<span class="cap">${esc(p.name.slice(0, 8))}@tty${p.errors ? ' ' + p.errors + 'e' : ''}</span>`
+    + `<span class="cap">${esc(p.name.slice(0, 8))}${p.id === S.you ? '*' : ''}</span>`
     + `<div class="card">${cardHTML(p.top)}</div>`
-    + `<div class="foot"><span class="deck dim">stack ${p.down + p.up}`
-    + `${!p.alive ? '  exit 1' : ''}</span>`
+    + `<div class="foot"><span class="deck dim">${p.down + p.up}${!p.alive ? ' exit' : ''}</span>`
     + (p.id === S.you && p.alive
       ? `<span class="flip${p.id === S.turn ? '' : ' off'}">&gt; flip</span>` : '')
     + '</div></div>';
 
-  // 자리는 모두에게 똑같이 (커서 좌표가 같은 뜻이 되려면 배치가 같아야 한다)
-  const slots = ['p1', 'p2', 'p3', 'p4', 'p5'];
-  const panes = S.players.map((p, i) => pane(p, i, slots[i])).join('');
-  const b = S.bell || { x: 0.5, y: 0.45 };
+  const panes = S.players.map(pane).join('');
+  const b = S.bell || { x: 0.5, y: 0.5 };
   const lock = S.locked > 0;
   const ack = `<div id="ack" class="${lock ? 'lock' : ''}" style="left:${(b.x * 100).toFixed(1)}%;`
     + `top:${(b.y * 100).toFixed(1)}%">[ ${lock ? Math.ceil(S.locked / 1000) + 's' : 'ACK'} ]</div>`;
-  return `<div id="grid" class="n${S.players.length}">${panes}${ack}</div>`;
+  return `<div id="grid"><div class="panes n${S.players.length}">${panes}</div>`
+    + `<div id="zone"><span class="cap">trigger</span>${ack}</div></div>`;
 }
 
 /* 커서: 내 것은 20Hz 로 올리고, 받은 건 판 위에 그린다 */
 let curSent = 0;
 function sendCur(e) {
   if (!S || S.game !== 'halli' || !S.started || S.winner || !S.you) return;
-  const g = $('#grid');
+  const g = $('#zone') || $('#grid');
   if (!g || Date.now() - curSent < 50) return;
   curSent = Date.now();
   const r = g.getBoundingClientRect();
@@ -44,7 +43,7 @@ function sendCur(e) {
 addEventListener('mousemove', sendCur);
 
 function drawCursors(list) {
-  const g = $('#grid');
+  const g = $('#zone') || $('#grid');
   if (!g || !S) return;
   const r = g.getBoundingClientRect();
   for (const [i, x, y] of list) {
