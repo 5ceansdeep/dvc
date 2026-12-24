@@ -206,18 +206,17 @@ body.halli #stream{flex:0 0 auto; min-height:0; max-height:4.6em}
 .panes.n4{grid-template-columns:repeat(4,1fr)}
 .panes.n5{grid-template-columns:repeat(5,1fr)}
 .pane{position:relative; border:1px solid var(--line); padding:4px 5px 3px;
-  display:flex; flex-direction:column; height:5.6em}
+  display:flex; flex-direction:column; height:4.2em}
 .pane .cap{position:absolute; top:-.7em; left:5px; background:var(--bg); padding:0 4px;
   color:var(--dim); font-size:.8em; white-space:nowrap}
 .pane.on{border-color:var(--acc)}
 .pane.mine{border-color:#6e6e6e}
 .pane.mine .cap{color:var(--fg)}
 .pane.out{opacity:.4}
-.pane .card{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center}
-.pane .card .line{display:flex; align-items:baseline; gap:.35em}
-.pane .card .ty{color:var(--dim); font-size:.86em}
-.pane .card .num{font-size:1.9em; color:var(--hi); line-height:1}
-.pane .card .blk{letter-spacing:2px; line-height:1; font-size:.9em}
+.pane .card{flex:1; display:flex; align-items:center; justify-content:center; gap:.4em; white-space:nowrap; font-size:1.15em}
+.pane .card .ty{color:var(--dim)}
+.pane .card .num{color:var(--hi)}
+.pane .card .blk{letter-spacing:2px}
 .pane .foot{display:flex; justify-content:space-between; align-items:flex-end; font-size:.8em}
 .blk.e{color:#f2f2f2} .blk.w{color:#c0c0c0} .blk.i{color:#8f8f8f} .blk.d{color:#6a6a6a}
 .flip{border:1px solid var(--acc); color:var(--acc); padding:0 5px; cursor:pointer}
@@ -226,7 +225,7 @@ body.halli #stream{flex:0 0 auto; min-height:0; max-height:4.6em}
 .flip.off:hover{background:none; color:#3a3a3a}
 /* 벨 구역: 여기 안에서만 자리가 바뀐다. 카드를 가리지 않는다 */
 #zone{position:relative; flex:1 1 auto; border:1px dashed var(--line); min-height:90px; overflow:hidden}
-#zone > .cap{position:absolute; top:-.7em; left:8px; background:var(--bg); padding:0 4px;
+#zone > .cap{position:absolute; top:1px; left:6px; background:var(--bg); padding:0 4px;
   color:#4a4a4a; font-size:.8em}
 #ack{position:absolute; transform:translate(-50%,-50%); border:1px solid #6e6e6e;
   color:#b4b4b4; padding:2px 12px; background:var(--bg); cursor:pointer; user-select:none}

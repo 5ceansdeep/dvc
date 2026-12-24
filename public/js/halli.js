@@ -3,11 +3,11 @@
 const HMARK = { ERR: '#', WARN: '=', INFO: ':', DBG: '.' };
 const HCLS = { ERR: 'e', WARN: 'w', INFO: 'i', DBG: 'd' };
 
-// 숫자를 크게, 기호는 그 아래 작게 (합이 5인지 보는 게 제일 빨라야 한다)
+// 한 줄로: 종류 + 기호 + 숫자
 function cardHTML(c) {
-  if (!c) return '<span class="num dim">-</span>';
-  return `<div class="line"><span class="ty">${c.ty}</span><span class="num">${c.n}</span></div>`
-    + `<div class="blk ${HCLS[c.ty]}">${HMARK[c.ty].repeat(c.n)}</div>`;
+  if (!c) return '<span class="dim">-</span>';
+  return `<span class="ty">${c.ty}</span> <span class="blk ${HCLS[c.ty]}">`
+    + `${HMARK[c.ty].repeat(c.n)}</span> <span class="num">${c.n}</span>`;
 }
 
 function halliHTML() {
