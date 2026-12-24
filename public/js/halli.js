@@ -27,8 +27,13 @@ function halliHTML() {
   const panes = S.players.map(pane).join('');
   const b = S.bell || { x: 0.5, y: 0.5 };
   const lock = S.locked > 0;
-  const ack = `<div id="ack" class="${lock ? 'lock' : ''}" style="left:${(b.x * 100).toFixed(1)}%;`
-    + `top:${(b.y * 100).toFixed(1)}%">[ ${lock ? Math.ceil(S.locked / 1000) + 's' : 'ACK'} ]</div>`;
+  const ack = `<div id="ack" class="${lock ? 'lock' : ''}${S.ring ? (S.ring.ok ? ' hit' : ' miss') : ''}"`
+    + ` style="left:${(b.x * 100).toFixed(1)}%; top:${(b.y * 100).toFixed(1)}%">`
+    + `[ ${lock ? Math.ceil(S.locked / 1000) + 's' : 'ACK'} ]</div>`
+    // 누가 눌렀는지 벨 바로 밑에, 그 사람 커서 색으로
+    + (S.ring ? `<div id="ringby" class="${S.ring.ok ? 'hit' : 'miss'}" style="left:${(b.x * 100).toFixed(1)}%;`
+      + ` top:${(b.y * 100).toFixed(1)}%; color:${HUE[S.ring.hue]}">`
+      + `${esc(S.ring.by)} ${S.ring.ok ? 'got it' : 'missed'}</div>` : '');
   return `<div id="grid"><div class="panes n${S.players.length}">${panes}</div>`
     + `<div id="zone"><span class="cap">trigger</span>${ack}</div></div>`;
 }

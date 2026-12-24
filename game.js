@@ -137,6 +137,7 @@ function view(room, me) {
     })),
     shot: room.shot || null,
     bell: room.bell || null,
+    ring: room.ring || null,
     locked: me && room.locked && room.locked[me.id] > Date.now() ? room.locked[me.id] - Date.now() : 0,
     deck: room.deck.length,
     log: room.log.slice(-14),
@@ -353,6 +354,7 @@ function halliFlip(room, p) {
     p.up.push(c);
     log(room, `${p.name} pushed ${c.ty} x${c.n}`);
   }
+  room.ring = null;      // 새 장이 깔리면 누가 눌렀는지 표시는 지운다
   moveBell(room);
   halliNext(room);
 }
@@ -364,6 +366,7 @@ function halliNext(room) {
   armTimer(room);
 }
 function halliRing(room, me) {
+  room.ringSeq = (room.ringSeq || 0) + 1;
   if (room.locked && room.locked[me.id] > Date.now()) return 'locked';
   const ok = bellOk(room);
   if (ok) {
@@ -371,6 +374,7 @@ function halliRing(room, me) {
     for (const p of room.players) { won.push(...p.up); p.up = []; }
     me.down.unshift(...won);                 // 가져간 카드는 내 뒷면 더미 밑으로
     log(room, `[SUCCESS] 5 matched -- ${me.name} +${won.length} logs`);
+    room.ring = { by: me.name, hue: me.hue || 0, ok: true, seq: room.ringSeq };
     room.turn = room.players.indexOf(me);    // 맞힌 사람이 다음 라운드를 연다
     moveBell(room);
     armTimer(room);
@@ -387,6 +391,7 @@ function halliRing(room, me) {
       paid++;
     }
     log(room, `[FATAL] bad trigger -- ${me.name} -${paid} frames`);
+    room.ring = { by: me.name, hue: me.hue || 0, ok: false, seq: room.ringSeq };
   }
   // 카드가 다 떨어진 사람은 탈락
   for (const p of room.players.slice()) if (p.alive && !cards(p)) kill(room, p);

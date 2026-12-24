@@ -231,6 +231,11 @@ body.halli #stream{flex:0 0 auto; min-height:0; max-height:4.6em}
   color:#b4b4b4; padding:2px 12px; background:var(--bg); cursor:pointer; user-select:none; white-space:nowrap}
 #ack:hover{border-color:var(--fg); color:var(--fg)}
 #ack.lock{border-color:#3a3a3a; color:#3a3a3a; cursor:default}
+#ack.hit{border-color:var(--acc); color:var(--acc)}
+#ack.miss{border-color:var(--red); color:var(--red)}
+/* 누가 눌렀는지 */
+#ringby{position:absolute; transform:translate(-50%,0); margin-top:1.3em; white-space:nowrap;
+  font-size:.86em; z-index:4; text-shadow:0 0 4px #000}
 /* 남의 커서 */
 .cur{position:absolute; white-space:nowrap; pointer-events:none; color:var(--fg);
   font-size:.76em; opacity:.85; transition:left .07s linear, top .07s linear; z-index:5}
