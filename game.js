@@ -119,6 +119,11 @@ function view(room, me) {
       connected: !!p.ws,
       sheet: p.sheet || {},
       total: sheetTotal(p),
+      // 할리갈리: 보이는 건 맨 위 카드와 장수뿐
+      down: p.down ? p.down.length : 0,
+      up: p.up ? p.up.length : 0,
+      top: topOf(p),
+      cur: p.cur || null,
       tiles: p.tiles.map((t) => ({
         color: t.color,
         open: t.open,
@@ -130,6 +135,8 @@ function view(room, me) {
       })),
     })),
     shot: room.shot || null,
+    bell: room.bell || null,
+    locked: me && room.locked && room.locked[me.id] > Date.now() ? room.locked[me.id] - Date.now() : 0,
     deck: room.deck.length,
     log: room.log.slice(-14),
   };
@@ -220,6 +227,7 @@ function armTimer(room) {
     if (room.winner) return;
     const p = cur(room);
     log(room, `${p.name} TIME OVER -- lock passes`);
+    if (room.game === 'halli') { halliFlip(room, p); push(room); return; }
     if (room.game === 'yacht') {
       p.errors = (p.errors || 0) + 1;
       const cat = CATS.find((c) => p.sheet[c] === undefined);
@@ -283,6 +291,99 @@ function yachtFinish(room) {
   seatSpectators(room);
 }
 
+// ---- 할리갈리 (같은 방, 'mode halli') ----
+// 룰: ultraboardgames.com/halli-galli — 56장, 보이는 맨 위 카드들의 같은 종류 합이 정확히 5면 벨,
+// 맞히면 앞면 더미 전부를 내 뒷면 더미 밑으로, 틀리면 다른 전원에게 1장씩, 카드 떨어지면 탈락
+// ponytail: 종류별 장수 분포는 공식 자료를 못 찾아 56장 안에서 임의 배정 (5가 제일 귀함)
+const HTYPES = ['ERR', 'WARN', 'INFO', 'DBG'];
+const HOWMANY = { 1: 5, 2: 3, 3: 3, 4: 2, 5: 1 };   // 종류당 14장 x 4종 = 56장
+function makeHalli() {
+  const d = [];
+  for (const ty of HTYPES) {
+    for (const n of Object.keys(HOWMANY)) {
+      for (let k = 0; k < HOWMANY[n]; k++) d.push({ ty, n: +n });
+    }
+  }
+  for (let i = d.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+const topOf = (p) => (p.up && p.up.length ? p.up[p.up.length - 1] : null);
+const cards = (p) => (p.down ? p.down.length : 0) + (p.up ? p.up.length : 0);
+// 벨을 쳐도 되는 상황인가: 보이는 맨 위 카드들의 같은 종류 합이 정확히 5
+function bellOk(room) {
+  const sum = {};
+  for (const p of room.players) {
+    const t = topOf(p);
+    if (t) sum[t.ty] = (sum[t.ty] || 0) + t.n;
+  }
+  return Object.values(sum).some((v) => v === 5);
+}
+// ACK 버튼 위치를 매번 옮긴다 (한 자리에 커서 올려두고 기다리는 걸 막는다)
+function moveBell(room) {
+  room.bell = { x: 0.12 + crypto.randomInt(760) / 1000, y: 0.18 + crypto.randomInt(620) / 1000 };
+}
+function halliStart(room) {
+  const deck = makeHalli();
+  room.players.forEach((p, i) => {
+    p.down = deck.filter((_, k) => k % room.players.length === i);
+    p.up = [];
+  });
+  room.turn = 0;
+  moveBell(room);
+  armTimer(room);
+}
+// 한 장 깔기
+function halliFlip(room, p) {
+  if (!p.down.length) {
+    log(room, `${p.name} no frames to push`);
+  } else {
+    const c = p.down.pop();
+    p.up.push(c);
+    log(room, `${p.name} pushed ${c.ty} x${c.n}`);
+  }
+  moveBell(room);
+  halliNext(room);
+}
+function halliNext(room) {
+  for (let i = 0; i < room.players.length; i++) {
+    room.turn = (room.turn + 1) % room.players.length;
+    if (cur(room).alive) break;
+  }
+  armTimer(room);
+}
+function halliRing(room, me) {
+  if (room.locked && room.locked[me.id] > Date.now()) return 'locked';
+  const ok = bellOk(room);
+  if (ok) {
+    const won = [];
+    for (const p of room.players) { won.push(...p.up); p.up = []; }
+    me.down.unshift(...won);                 // 가져간 카드는 내 뒷면 더미 밑으로
+    log(room, `[SUCCESS] 5 matched -- ${me.name} +${won.length} logs`);
+    room.turn = room.players.indexOf(me);    // 맞힌 사람이 다음 라운드를 연다
+    moveBell(room);
+    armTimer(room);
+  } else {
+    me.errors = (me.errors || 0) + 1;
+    room.locked = room.locked || {};
+    room.locked[me.id] = Date.now() + 2000;  // 헛손질하면 2초간 본인만 잠김
+    let paid = 0;
+    for (const p of room.players) {
+      if (p === me || !p.alive) continue;
+      const c = me.down.pop() || me.up.shift();
+      if (!c) break;
+      p.down.unshift(c);
+      paid++;
+    }
+    log(room, `[FATAL] bad trigger -- ${me.name} -${paid} frames`);
+  }
+  // 카드가 다 떨어진 사람은 탈락
+  for (const p of room.players.slice()) if (p.alive && !cards(p)) kill(room, p);
+  return ok ? 'hit' : 'miss';
+}
+
 function startGame(room) {
   const n = room.players.length;
   // 차례 순서 무작위
@@ -294,6 +395,8 @@ function startGame(room) {
   for (const p of room.players) {
     p.tiles = [];
     p.sheet = {};
+    p.down = [];
+    p.up = [];
     p.alive = true;
     p.ready = false;
     p.errors = 0;
@@ -310,7 +413,10 @@ function startGame(room) {
   room.turn = 0;
   room.log = [];
   room.shot = null;
-  if (room.game === 'yacht') {
+  if (room.game === 'halli') {
+    halliStart(room);
+    log(room, `> build start: ${n} nodes, 56 logs`);
+  } else if (room.game === 'yacht') {
     yachtTurn(room);
     log(room, `> build start: ${n} nodes, 12 slots each`);
   } else {
@@ -322,6 +428,7 @@ function startGame(room) {
 
 function endTurn(room) {
   if (room.winner) return;
+  if (room.game === 'halli') return halliNext(room);
   for (let i = 0; i < room.players.length; i++) {
     room.turn = (room.turn + 1) % room.players.length;
     if (cur(room).alive) break;
@@ -362,7 +469,7 @@ function handle(room, me, msg, ws) {
   if (msg.type === 'mode') {
     if (room.started && !room.winner) return err(ws, 'already running');
     if (me.id !== room.hostId) return err(ws, 'permission denied');
-    room.game = msg.game === 'yacht' ? 'yacht' : 'code';
+    room.game = ['yacht', 'halli'].includes(msg.game) ? msg.game : 'code';
     log(room, `target set ${room.game}`);
     return;
   }
@@ -379,6 +486,27 @@ function handle(room, me, msg, ws) {
   }
 
   if (!room.started || room.winner) return err(ws, 'not running');
+
+  // 할리갈리: 벨과 커서는 차례와 상관없이 아무 때나
+  if (room.game === 'halli') {
+    if (msg.type === 'cur') {
+      const f = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+      me.cur = { x: f(msg.x), y: f(msg.y) };
+      return 'quiet';                       // 커서는 전체 상태를 다시 뿌리지 않는다
+    }
+    if (msg.type === 'ring') {
+      if (!me.alive) return err(ws, 'node is down');
+      halliRing(room, me);
+      return;
+    }
+    if (msg.type === 'flip') {
+      if (cur(room).id !== me.id) return err(ws, 'locked by another node');
+      halliFlip(room, me);
+      return;
+    }
+    return;
+  }
+
   if (cur(room).id !== me.id) return err(ws, 'locked by another node');
 
   if (room.game === 'yacht') {

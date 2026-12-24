@@ -12,6 +12,8 @@ $('#head').addEventListener('click', (e) => {
 });
 
 $('#table').addEventListener('click', (e) => {
+  if (e.target.closest('.flip')) return send({ type: 'flip' });
+  if (e.target.closest('#ack')) return send({ type: 'ring' });
   const die = e.target.closest('.tile.die');
   if (die) return send({ type: 'hold', i: [+die.dataset.d] });
   const cell = e.target.closest('#sheet [data-c]');
@@ -79,7 +81,9 @@ function detach() {
 /* ---------- 입력 ---------- */
 const HELP = `cd <TASK> | copy | ready | start | stop | rename <id> | timeout <s> | mode | install | ?
 install = detach into its own window (no tabs, no address bar)
-mode code / mode yacht = pick the target (root only, before start)
+mode code / yacht / halli = pick the target (root only, before start)
+ halli: '> flip' pushes one log, then hit [ ACK ] (or Space) when one kind totals 5
+        wrong [ ACK ] = 1 log to everyone else + 2s lockout. the button moves every push
 yacht: roll = reroll, h 1 3 = keep #1 #3 (or click them), s 4k = write slot
 slots 1..6 ch 4k fh ss ls yc,  yellow = points if you write it now
 timeout 30 = 30s per lock (root only, before start), default off
@@ -119,6 +123,10 @@ addEventListener('keydown', (e) => {
   if (pick) {   // 요트: 고른 칸 확정 / 취소
     if (e.key === 'Enter') { send({ type: 'score', cat: pick }); pick = null; e.preventDefault(); return render(); }
     if (e.key === 'Escape') { pick = null; send({ type: 'aim', cat: null }); e.preventDefault(); return render(); }
+  }
+  // 할리갈리: 스페이스도 ACK
+  if (e.key === ' ' && S && S.game === 'halli' && S.started && !S.winner) {
+    send({ type: 'ring' }); e.preventDefault(); return;
   }
   if (e.key === 'Escape') document.body.classList.toggle('panic');
 });

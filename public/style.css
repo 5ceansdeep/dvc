@@ -2,7 +2,7 @@
   :root{
     /* 색은 셋만: 흰색=지금 볼 것, 회색=지나간 것, 초록=내 차례/성공, 빨강=실패 */
     --bg:#0c0c0c; --fg:#cccccc; --dim:#767676; --acc:#16c60c;
-    --yel:#f2f2f2; --red:#c50f1f; --cyan:#767676;
+    --yel:#f2f2f2; --red:#c50f1f; --cyan:#767676; --line:#2b2b2b; --hi:#f2f2f2;
     --tile:clamp(11px,2.6vw,17px);
   }
   *{box-sizing:border-box}
@@ -15,7 +15,7 @@
   }
   /* 탭으로 열어도 cmd 창 한 줌 크기로 (늘어나면 게임판처럼 보인다) */
   #win{
-    width:340px; max-width:100%; background:var(--bg); height:296px; max-height:100%;
+    width:var(--win-w,340px); max-width:100%; background:var(--bg); height:var(--win-h,296px); max-height:100%;
     display:flex; flex-direction:column; border:1px solid #2b2b2b; box-shadow:0 0 40px #000;
   }
   #bar{flex:0 0 auto; background:#1f1f1f; color:#d4d4d4; font-size:12px;
@@ -194,3 +194,45 @@
   body.panic #body{display:none}
   body.panic #ghost{display:block}
   #ghost{display:none; padding:10px; flex:1}
+
+/* ---------- 할리갈리 ---------- */
+body.halli #con{overflow:hidden}
+body.halli #table{display:block; flex:1 1 auto; min-height:0; margin:10px 0 4px}
+body.halli #stream{flex:0 0 auto; min-height:0; max-height:5.4em}
+#grid{position:relative; height:100%; min-height:200px}
+.pane{position:absolute; border:1px solid var(--line); padding:2px 6px 4px; overflow:hidden}
+.pane .cap{position:absolute; top:-0.65em; left:6px; background:var(--bg); padding:0 4px;
+  color:var(--dim); font-size:.86em}
+.pane.on{border-color:var(--acc)}
+.pane.mine{border-color:#4a4a4a}
+.pane.mine .cap{color:var(--fg)}
+.pane.out{opacity:.4}
+.pane .card{white-space:nowrap}
+.pane .card .ty{color:var(--dim)}
+.pane .deck{font-size:.86em}
+.blk{letter-spacing:1px}
+.blk.e{color:#f2f2f2} .blk.w{color:#cccccc} .blk.i{color:#9a9a9a} .blk.d{color:#6e6e6e}
+.flip{display:inline-block; border:1px solid var(--acc); color:var(--acc); padding:0 6px;
+  margin-top:2px; cursor:pointer; font-size:.9em}
+.flip:hover{background:var(--acc); color:#000}
+.flip.off{border-color:#3a3a3a; color:#3a3a3a; cursor:default}
+.flip.off:hover{background:none; color:#3a3a3a}
+/* 자리 (전원 동일 배치여야 커서 좌표가 같은 뜻이 된다) */
+#grid.n2 .p1{left:0; top:18px; width:46%; height:36%}
+#grid.n2 .p2{left:0; bottom:0; width:100%; height:40%}
+#grid .p1{left:0; top:18px; width:46%; height:36%}
+#grid .p2{right:0; top:18px; width:46%; height:36%}
+#grid .p3{left:0; bottom:0; width:46%; height:40%}
+#grid .p4{right:0; bottom:0; width:46%; height:40%}
+#grid .p5{left:27%; top:46%; width:46%; height:30%}
+#grid.n3 .p3{left:0; bottom:0; width:100%; height:40%}
+/* ACK: 매 장마다 자리가 바뀐다 */
+#ack{position:absolute; transform:translate(-50%,-50%); border:1px dashed #6e6e6e;
+  color:#8a8a8a; padding:1px 9px; background:var(--bg); cursor:pointer; user-select:none; z-index:3}
+#ack:hover{border-color:var(--fg); color:var(--fg)}
+#ack.lock{border-color:#3a3a3a; color:#3a3a3a; cursor:default}
+/* 남의 커서 */
+.cur{position:absolute; white-space:nowrap; pointer-events:none; color:var(--fg);
+  font-size:.86em; transition:left .07s linear, top .07s linear}
+.cur.me{color:var(--acc)}
+.cur i{font-style:normal; color:#5a5a5a; font-size:.85em}

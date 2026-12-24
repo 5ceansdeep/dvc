@@ -1,0 +1,84 @@
+/* ---------- 할리갈리 ---------- */
+// 카드: 종류는 글자 + ASCII 농도, 개수는 기호 반복 (색 안 씀)
+const HMARK = { ERR: '#', WARN: '=', INFO: ':', DBG: '.' };
+const HCLS = { ERR: 'e', WARN: 'w', INFO: 'i', DBG: 'd' };
+
+function cardHTML(c) {
+  if (!c) return '<span class="dim">-</span>';
+  return `<span class="ty">${c.ty}</span> <span class="blk ${HCLS[c.ty]}">`
+    + `${HMARK[c.ty].repeat(c.n)}</span> <span class="dim">${c.n}</span>`;
+}
+
+function halliHTML() {
+  const meIdx = S.players.findIndex((p) => p.id === S.you);
+  const pane = (p, i, cls) => `<div class="pane ${cls}${p.id === S.turn ? ' on' : ''}`
+    + `${p.id === S.you ? ' mine' : ''}${!p.alive ? ' out' : ''}" data-s="${i}">`
+    + `<span class="cap">${esc(p.name)}@tty${p.errors ? ' ' + p.errors + 'e' : ''}</span>`
+    + `<div class="card">${cardHTML(p.top)}</div>`
+    + `<div class="deck dim">stack ${p.down + p.up}${!p.alive ? '  exit 1' : ''}</div>`
+    + (p.id === S.you && p.alive
+      ? `<span class="flip${p.id === S.turn ? '' : ' off'}">&gt; flip</span>` : '')
+    + '</div>';
+
+  // 자리는 모두에게 똑같이 (커서 좌표가 같은 뜻이 되려면 배치가 같아야 한다)
+  const slots = ['p1', 'p2', 'p3', 'p4', 'p5'];
+  const panes = S.players.map((p, i) => pane(p, i, slots[i])).join('');
+  const b = S.bell || { x: 0.5, y: 0.45 };
+  const lock = S.locked > 0;
+  const ack = `<div id="ack" class="${lock ? 'lock' : ''}" style="left:${(b.x * 100).toFixed(1)}%;`
+    + `top:${(b.y * 100).toFixed(1)}%">[ ${lock ? Math.ceil(S.locked / 1000) + 's' : 'ACK'} ]</div>`;
+  return `<div id="grid" class="n${S.players.length}">${panes}${ack}</div>`;
+}
+
+/* 커서: 내 것은 20Hz 로 올리고, 받은 건 판 위에 그린다 */
+let curSent = 0;
+function sendCur(e) {
+  if (!S || S.game !== 'halli' || !S.started || S.winner || !S.you) return;
+  const g = $('#grid');
+  if (!g || Date.now() - curSent < 50) return;
+  curSent = Date.now();
+  const r = g.getBoundingClientRect();
+  send({ type: 'cur', x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+}
+addEventListener('mousemove', sendCur);
+
+function drawCursors(list) {
+  const g = $('#grid');
+  if (!g || !S) return;
+  const r = g.getBoundingClientRect();
+  for (const [i, x, y] of list) {
+    const p = S.players[i];
+    if (!p) continue;
+    let el = document.querySelector(`.cur[data-c="${i}"]`);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'cur' + (p.id === S.you ? ' me' : '');
+      el.dataset.c = i;
+      el.innerHTML = `<b>✚</b> ${esc(p.name)}@tty<i></i>`;
+      g.append(el);
+    }
+    el.style.left = (x * r.width).toFixed(0) + 'px';
+    el.style.top = (y * r.height).toFixed(0) + 'px';
+    el.querySelector('i').textContent = ` x:${Math.round(x * r.width)} y:${Math.round(y * r.height)}`;
+  }
+}
+
+/* ACK 를 누르면: 맞으면 흔들림 + 조각, 틀리면 빨강 두 번 */
+let lastLog = 0;
+function halliFx() {
+  if (!S || S.game !== 'halli') return;
+  const n = S.log.length;
+  if (n === lastLog) return;
+  lastLog = n;
+  const last = S.log[n - 1] || '';
+  const ack = $('#ack');
+  if (/SUCCESS/.test(last)) {
+    document.body.classList.add('shake');
+    setTimeout(() => document.body.classList.remove('shake'), 320);
+    if (ack) { const r = ack.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2); }
+  }
+  if (/bad trigger/.test(last) && ack) {
+    ack.classList.add('blink');
+    setTimeout(() => ack.classList.remove('blink'), 1000);
+  }
+}

@@ -1,10 +1,14 @@
 function render() {
   if (!S) { $('#head').textContent = 'connecting...'; return; }
+  const halli = S.game === 'halli' && S.started && !S.winner;
+  sizeFor(halli ? 'halli' : 'code');            // 모드에 맞춰 창 크기
+  document.body.classList.toggle('halli', halli);
   const myTurn = S.you && S.turn === S.you;
   $('#head').innerHTML = [
     `task <span class="cyan">${S.room}</span>`
       + (S.started && !S.winner ? '' : `  src ${esc(location.host)}/?r=${S.room}`),
-    !lobby() ? (S.game === 'yacht' ? `retry ${3 - S.rolls} left` : `queue ${S.deck}`)
+    !lobby() ? (S.game === 'halli' ? `logs ${S.players.reduce((a, p) => a + p.down + p.up, 0)}`
+      : S.game === 'yacht' ? `retry ${3 - S.rolls} left` : `queue ${S.deck}`)
       + `<span id="clock" class="yel">${clockText()}</span>`
       + (S.you ? '' : '   <span class="dim">watching</span>')   // 관전 중
       : (() => {
@@ -39,7 +43,8 @@ function render() {
     + `<div class="dim">QUEUE ${S.deck}</div>${got}`
     + `</div>`;
 
-  $('#table').innerHTML = S.game === 'yacht' && !lobby() ? yachtHTML()
+  $('#table').innerHTML = S.game === 'halli' && !lobby() ? halliHTML()
+    : S.game === 'yacht' && !lobby() ? yachtHTML()
     : others.map(([p, i], k) => seatHTML(p, i, SLOTS[k] || 's-top')).join('')
       + deck + (me ? seatHTML(me, S.players.indexOf(me), 's-me') : '');
 
@@ -65,6 +70,7 @@ function render() {
   showTip(null);   // 판이 다시 그려지면 설명 풍선은 닫는다
   spinDice();
   markFresh();
+  halliFx();
 }
 
 // 남은 시간 (서버 상태 받은 시각 기준)

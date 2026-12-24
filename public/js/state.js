@@ -2,7 +2,8 @@ const $ = (s) => document.querySelector(s);
 const APP = location.hash === '#app' || matchMedia('(display-mode: standalone)').matches;
 
 // 게임마다 창 크기가 다르다 (요트는 점수표, 할리갈리는 커서 움직일 공간이 필요)
-const SIZES = { code: [340, 300], yacht: [520, 420], halli: [560, 440] };
+// 다빈치·요트는 한 줌 cmd 창 그대로, 할리갈리만 커서 움직일 공간이 필요해서 크게
+const SIZES = { code: [340, 300], yacht: [340, 300], halli: [560, 440] };
 let W = 340, H = 300, tries = 0;
 // 크기를 딱 못 맞추는 환경(배율 등)에서 resize -> fit -> resize 로 무한 루프가 돌면
 // 렌더러가 죽는다. 오차를 허용하고 시도 횟수도 막는다
@@ -63,6 +64,7 @@ ws.onmessage = (e) => {
   } else if (m.type === 'err') { say('! ' + m.msg); render(); }
   else if (m.type === 'chat') chat(m.name, m.text, m.to);
   else if (m.type === 'throw') fly(m.from, m.to, m.text);
+  else if (m.type === 'cur') drawCursors(m.a);
   else { S = m; gotAt = Date.now(); if (Date.now() > noticeUntil) notice = ''; mergeLog(m.log); render(); }
 };
 

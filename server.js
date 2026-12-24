@@ -132,8 +132,8 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    handle(room, me, msg, ws);
-    push(room);
+    // 커서는 전체 상태 대신 가벼운 메시지로만 (초당 20번씩 오니까)
+    if (handle(room, me, msg, ws) !== 'quiet') push(room);
   });
 
   ws.on('close', () => {
@@ -151,5 +151,17 @@ wss.on('connection', (ws) => {
     else push(room);
   });
 });
+
+// 할리갈리: 서로의 커서를 60ms 마다 한 번에 묶어서 중계한다
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (room.game !== 'halli' || !room.started || room.winner) continue;
+    const a = room.players.map((p, i) => (p.cur ? [i, +p.cur.x.toFixed(3), +p.cur.y.toFixed(3)] : null)).filter(Boolean);
+    if (!a.length) continue;
+    const out = JSON.stringify({ type: 'cur', a });
+    for (const p of room.players) if (p.ws && p.ws.readyState === 1) p.ws.send(out);
+    for (const sp of room.spectators) if (sp.readyState === 1) sp.send(out);
+  }
+}, 60);
 
 server.listen(PORT, () => console.log(`http://localhost:${PORT}`));
