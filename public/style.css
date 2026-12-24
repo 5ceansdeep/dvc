@@ -234,5 +234,5 @@ body.halli #stream{flex:0 0 auto; min-height:0; max-height:4.6em}
 /* 남의 커서 */
 .cur{position:absolute; white-space:nowrap; pointer-events:none; color:var(--fg);
   font-size:.76em; opacity:.85; transition:left .07s linear, top .07s linear; z-index:5}
-.cur.me{color:var(--acc)}
+.cur.me{font-weight:600}
 .cur i{font-style:normal; color:#5a5a5a}

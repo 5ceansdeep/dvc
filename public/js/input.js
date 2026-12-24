@@ -82,6 +82,7 @@ function detach() {
 const HELP = `cd <TASK> | copy | ready | start | stop | rename <id> | timeout <s> | mode | install | ?
 install = detach into its own window (no tabs, no address bar)
 mode code / yacht / halli = pick the target (root only, before start)
+ color 1-7 = your cursor color (red orange yellow green blue indigo violet)
  halli: '> flip' pushes one log, then hit [ ACK ] (or Space) when one kind totals 5
         wrong [ ACK ] = 1 log to everyone else + 2s lockout. the button moves every push
 yacht: roll = reroll, h 1 3 = keep #1 #3 (or click them), s 4k = write slot
@@ -132,7 +133,7 @@ addEventListener('keydown', (e) => {
 });
 
 // 지금 치는 게 명령인지 대화인지 바로 보이게 (명령=초록, 대화=흰색)
-const CMDS = ['?', 'help', 'cd', 'join', 'new', 'copy', 'cp', 'install', 'detach', 'alias', 'unalias', 'flip', 'f', 'ack', 'bell', 'exit', 'leave', 'quit', 'fit',
+const CMDS = ['?', 'help', 'cd', 'join', 'new', 'copy', 'cp', 'install', 'detach', 'alias', 'unalias', 'flip', 'f', 'ack', 'bell', 'color', 'exit', 'leave', 'quit', 'fit',
   'w', 'pm', 'mode', 'roll', 'rr', 'hold', 'h', 's', 'score', 'ready', 'r', 'start',
   'timeout', 'limit', 'stop', 'x', 'name', 'rename', 'g', 'guess'];
 $('#cmd').addEventListener('input', (e) => {
@@ -189,6 +190,8 @@ $('#cmd').addEventListener('keydown', (e) => {
     return send({ type: 'chat', to: +a[0] - 1, text: a.slice(1).join(' ') });
   }
   if (k === 'mode' && a.length) return send({ type: 'mode', game: a[0].toLowerCase() });
+  if (k === 'color' && a.length) return send({ type: 'color', c: a[0] });
+  if (k === 'color') { say('color 1-7  ' + HUENAME.map((n, j) => (j + 1) + ':' + n).join('  '), 12000); return render(); }
   if (k === 'flip' || k === 'f') return send({ type: 'flip' });
   if (k === 'ack' || k === 'bell') return send({ type: 'ring' });
   if (k === 'roll' || k === 'rr') return send({ type: 'roll' });

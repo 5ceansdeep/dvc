@@ -1,4 +1,7 @@
 /* ---------- 할리갈리 ---------- */
+// 커서 색 (빨주노초파남보) — 터미널에 맞춰 톤 다운
+const HUE = ['#e05561', '#d19a66', '#e5c07b', '#98c379', '#61afef', '#7b8cde', '#c678dd'];
+const HUENAME = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
 // 카드: 종류는 글자 + ASCII 농도, 개수는 기호 반복 (색 안 씀)
 const HMARK = { ERR: '#', WARN: '=', INFO: ':', DBG: '.' };
 const HCLS = { ERR: 'e', WARN: 'w', INFO: 'i', DBG: 'd' };
@@ -57,6 +60,7 @@ function drawCursors(list) {
       el.innerHTML = `<b>✚</b> ${esc(p.name)}@tty<i></i>`;
       g.append(el);
     }
+    el.style.color = HUE[p.hue || 0];          // 색은 매번 (바꿀 수 있으니)
     el.style.left = (x * r.width).toFixed(0) + 'px';
     el.style.top = (y * r.height).toFixed(0) + 'px';
     el.querySelector('i').textContent = ` x:${Math.round(x * r.width)} y:${Math.round(y * r.height)}`;

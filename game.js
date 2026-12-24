@@ -120,6 +120,7 @@ function view(room, me) {
       sheet: p.sheet || {},
       total: sheetTotal(p),
       // 할리갈리: 보이는 건 맨 위 카드와 장수뿐
+      hue: p.hue || 0,
       down: p.down ? p.down.length : 0,
       up: p.up ? p.up.length : 0,
       top: topOf(p),
@@ -194,6 +195,7 @@ function seatSpectators(room) {
     const p = {
       id: crypto.randomUUID(), token: crypto.randomUUID(),
       name: freeName(room), tiles: [], sheet: {}, alive: true, ready: false, ws,
+      hue: room.players.length % 7,
     };
     room.players.push(p);
     room.spectators = room.spectators.filter((s) => s !== ws);
@@ -310,6 +312,13 @@ function makeHalli() {
   }
   return d;
 }
+// 커서 색 (빨주노초파남보) — 할리갈리에서 서로 구분용
+const HUES = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+const freeHue = (room, me) => {
+  const used = room.players.filter((p) => p !== me).map((p) => p.hue);
+  for (let i = 0; i < HUES.length; i++) if (!used.includes(i)) return i;
+  return 0;
+};
 const topOf = (p) => (p.up && p.up.length ? p.up[p.up.length - 1] : null);
 const cards = (p) => (p.down ? p.down.length : 0) + (p.up ? p.up.length : 0);
 // 벨을 쳐도 되는 상황인가: 보이는 맨 위 카드들의 같은 종류 합이 정확히 5
@@ -463,6 +472,15 @@ function handle(room, me, msg, ws) {
     if (!Number.isFinite(v) || v < 0 || v > 600) return err(ws, 'timeout 0-600');
     room.limit = v;
     log(room, v ? `timeout set ${v}s` : 'timeout disabled');
+    return;
+  }
+
+  if (msg.type === 'color') {
+    const v = String(msg.c || '').toLowerCase();
+    const i = /^[1-7]$/.test(v) ? +v - 1 : HUES.indexOf(v);
+    if (i < 0) return err(ws, 'color 1-7 or ' + HUES.join('/'));
+    me.hue = i;
+    log(room, `${me.name} cursor ${HUES[i]}`);
     return;
   }
 

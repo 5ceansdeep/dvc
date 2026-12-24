@@ -72,6 +72,7 @@ wss.on('connection', (ws) => {
           token: crypto.randomUUID(),
           name: String(msg.name || '').slice(0, 10).trim() || freeName(room),
           tiles: [], sheet: {}, alive: true, ready: false, ws,
+          hue: room.players.length % 7,          // 커서 색은 안 겹치게 돌려쓴다
         };
         room.players.push(me);
         if (!room.hostId) room.hostId = me.id;
