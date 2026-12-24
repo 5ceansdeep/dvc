@@ -21,7 +21,7 @@ function halliHTML() {
     + `<div class="card">${cardHTML(p.top)}</div>`
     + `<div class="foot"><span class="deck dim">${p.down + p.up}${!p.alive ? ' exit' : ''}</span>`
     + (p.id === S.you && p.alive
-      ? `<span class="flip${p.id === S.turn ? '' : ' off'}">&gt; flip</span>` : '')
+      ? `<span class="flip${p.id === S.turn && !S.freeze ? '' : ' off'}">&gt; flip</span>` : '')
     + '</div></div>';
 
   const panes = S.players.map(pane).join('');
@@ -33,7 +33,8 @@ function halliHTML() {
     // 누가 눌렀는지 벨 바로 밑에, 그 사람 커서 색으로
     + (S.ring ? `<div id="ringby" class="${S.ring.ok ? 'hit' : 'miss'}" style="left:${(b.x * 100).toFixed(1)}%;`
       + ` top:${(b.y * 100).toFixed(1)}%; color:${HUE[S.ring.hue]}">`
-      + `${esc(S.ring.by)} ${S.ring.ok ? 'got it' : 'missed'}</div>` : '');
+      + `${esc(S.ring.by)} ${S.ring.ok ? 'got it' : 'missed'}</div>` : '')
+    + (S.freeze ? `<div id="hold">collecting... ${(S.freeze / 1000).toFixed(1)}s</div>` : '');
   return `<div id="grid"><div class="panes n${S.players.length}">${panes}</div>`
     + `<div id="zone"><span class="cap">trigger</span>${ack}</div></div>`;
 }

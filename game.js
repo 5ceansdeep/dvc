@@ -138,6 +138,7 @@ function view(room, me) {
     shot: room.shot || null,
     bell: room.bell || null,
     ring: room.ring || null,
+    freeze: room.freeze > Date.now() ? room.freeze - Date.now() : 0,
     locked: me && room.locked && room.locked[me.id] > Date.now() ? room.locked[me.id] - Date.now() : 0,
     deck: room.deck.length,
     log: room.log.slice(-14),
@@ -370,15 +371,30 @@ function halliRing(room, me) {
   if (room.locked && room.locked[me.id] > Date.now()) return 'locked';
   const ok = bellOk(room);
   if (ok) {
-    const won = [];
-    for (const p of room.players) { won.push(...p.up); p.up = []; }
-    me.down.unshift(...won);                 // 가져간 카드는 내 뒷면 더미 밑으로
-    log(room, `[SUCCESS] 5 matched -- ${me.name} +${won.length} logs`);
+    // 맞힌 판을 3초 보여주고 나서 카드를 옮긴다 (뭐가 5였는지 다 같이 보게)
+    const won = room.players.reduce((a, p) => a + p.up.length, 0);
+    log(room, `[SUCCESS] 5 matched -- ${me.name} +${won} logs`);
     room.ring = { by: me.name, hue: me.hue || 0, ok: true, seq: room.ringSeq };
-    room.turn = room.players.indexOf(me);    // 맞힌 사람이 다음 라운드를 연다
-    moveBell(room);
-    armTimer(room);
-  } else {
+    room.freeze = Date.now() + 3000;
+    clearTimeout(room.timer);
+    room.timer = null;
+    room.deadline = null;
+    setTimeout(() => {
+      if (!rooms.has(room.code) || room.winner || !me.alive) return;
+      const take = [];
+      for (const p of room.players) { take.push(...p.up); p.up = []; }
+      me.down.unshift(...take);              // 가져간 카드는 내 뒷면 더미 밑으로
+      room.freeze = 0;
+      room.ring = null;
+      room.turn = room.players.indexOf(me);  // 맞힌 사람이 다음 라운드를 연다
+      moveBell(room);
+      armTimer(room);
+      for (const p of room.players.slice()) if (p.alive && !cards(p)) kill(room, p);
+      push(room);
+    }, 3000);
+    return 'hit';
+  }
+  {
     me.errors = (me.errors || 0) + 1;
     room.locked = room.locked || {};
     room.locked[me.id] = Date.now() + 2000;  // 헛손질하면 2초간 본인만 잠김
@@ -519,10 +535,12 @@ function handle(room, me, msg, ws) {
     }
     if (msg.type === 'ring') {
       if (!me.alive) return err(ws, 'node is down');
+      if (room.freeze > Date.now()) return;
       halliRing(room, me);
       return;
     }
     if (msg.type === 'flip') {
+      if (room.freeze > Date.now()) return err(ws, 'hold');
       if (cur(room).id !== me.id) return err(ws, 'locked by another node');
       halliFlip(room, me);
       return;

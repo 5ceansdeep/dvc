@@ -78,6 +78,9 @@ function clockText() {
   if (!S || S.left == null) return '';
   return '   ' + Math.max(0, Math.ceil((S.left - (Date.now() - gotAt)) / 1000));
 }
+// 할리갈리 멈춤 카운트다운 (상태를 더 안 받아도 줄어들어야 한다)
+setInterval(() => { if (S && S.freeze > 0) { S.freeze = Math.max(0, S.freeze - 200); render(); } }, 200);
+
 setInterval(() => {
   const e = $('#clock');
   if (!e) return;

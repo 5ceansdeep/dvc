@@ -234,6 +234,7 @@ body.halli #stream{flex:0 0 auto; min-height:0; max-height:4.6em}
 #ack.hit{border-color:var(--acc); color:var(--acc)}
 #ack.miss{border-color:var(--red); color:var(--red)}
 /* 누가 눌렀는지 */
+#hold{position:absolute; left:50%; bottom:6px; transform:translateX(-50%); color:var(--acc); font-size:.86em}
 #ringby{position:absolute; transform:translate(-50%,0); margin-top:1.3em; white-space:nowrap;
   font-size:.86em; z-index:4; text-shadow:0 0 4px #000}
 /* 남의 커서 */
