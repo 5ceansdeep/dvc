@@ -82,6 +82,8 @@ function detach() {
 const HELP = `cd <TASK> | copy | ready | start | stop | rename <id> | timeout <s> | mode | install | ?
 install = detach into its own window (no tabs, no address bar)
 mode code / yacht / halli = pick the target (root only, before start)
+ bot 2 / bot 2 hard / bot off = server-side bots (root, before start)
+       levels: easy (default) normal hard
  color 1-7 = your cursor color (red orange yellow green blue indigo violet)
  halli: CLICK '> flip' to push a log, then CLICK [ ACK ] when one kind totals 5
         both are mouse-only on purpose: the cursor has to travel
@@ -131,7 +133,7 @@ addEventListener('keydown', (e) => {
 });
 
 // 지금 치는 게 명령인지 대화인지 바로 보이게 (명령=초록, 대화=흰색)
-const CMDS = ['?', 'help', 'cd', 'join', 'new', 'copy', 'cp', 'install', 'detach', 'alias', 'unalias', 'color', 'exit', 'leave', 'quit', 'fit',
+const CMDS = ['?', 'help', 'cd', 'join', 'new', 'copy', 'cp', 'install', 'detach', 'alias', 'unalias', 'color', 'bot', 'exit', 'leave', 'quit', 'fit',
   'w', 'pm', 'mode', 'roll', 'rr', 'hold', 'h', 's', 'score', 'ready', 'r', 'start',
   'timeout', 'limit', 'stop', 'x', 'name', 'rename', 'g', 'guess'];
 $('#cmd').addEventListener('input', (e) => {
@@ -188,6 +190,12 @@ $('#cmd').addEventListener('keydown', (e) => {
     return send({ type: 'chat', to: +a[0] - 1, text: a.slice(1).join(' ') });
   }
   if (k === 'mode' && a.length) return send({ type: 'mode', game: a[0].toLowerCase() });
+  if (k === 'bot') {
+    const lvs = ['easy', 'normal', 'hard'];
+    const lv = a.find((x) => lvs.includes(x.toLowerCase()));
+    const n = a.find((x) => /^(off|\d+)$/i.test(x));
+    return send({ type: 'bot', n: n === undefined ? (lv ? 0 : 1) : n, lv });
+  }
   if (k === 'color' && a.length) return send({ type: 'color', c: a[0] });
   if (k === 'color') { say('color 1-7  ' + HUENAME.map((n, j) => (j + 1) + ':' + n).join('  '), 12000); return render(); }
   if (k === 'roll' || k === 'rr') return send({ type: 'roll' });

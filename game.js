@@ -82,6 +82,29 @@ function freeName(room) {
 }
 const cur = (r) => r.players[r.turn];
 
+// ---- 서버 안에서 도는 봇 ('bot' 명령어) ----
+function addBot(room) {
+  if (room.players.length >= MAX) return null;
+  let n = 1;
+  while (room.players.some((p) => p.name === `bot${n}`)) n++;
+  const b = {
+    id: crypto.randomUUID(), token: null, name: `bot${n}`, ws: null,
+    bot: { at: 0, cx: 0.5, cy: 0.5, tx: 0.5, ty: 0.5, react: 0, tried: {} },
+    tiles: [], sheet: {}, down: [], up: [], alive: true, ready: true,
+    hue: room.players.length % 7,
+  };
+  room.players.push(b);
+  log(room, `${b.name} connected`);
+  return b;
+}
+function dropBots(room) {
+  if (room.started && !room.winner) return 0;
+  const n = room.players.filter((p) => p.bot).length;
+  room.players = room.players.filter((p) => !p.bot);
+  if (n) log(room, `${n} bot(s) detached`);
+  return n;
+}
+
 function log(room, line) {
   room.log.push(line);
   if (room.log.length > 200) room.log.shift();
@@ -116,7 +139,7 @@ function view(room, me) {
       alive: p.alive,
       ready: !!p.ready,
       errors: p.errors || 0,
-      connected: !!p.ws,
+      connected: !!p.ws || !!p.bot,
       sheet: p.sheet || {},
       total: sheetTotal(p),
       // 할리갈리: 보이는 건 맨 위 카드와 장수뿐
@@ -496,6 +519,19 @@ function handle(room, me, msg, ws) {
     return;
   }
 
+  if (msg.type === 'bot') {
+    if (room.started && !room.winner) return err(ws, 'already running');
+    if (me.id !== room.hostId) return err(ws, 'permission denied');
+    if (String(msg.n) === 'off') { dropBots(room); return; }
+    const LVS = ['easy', 'normal', 'hard'];
+    const lv = LVS.includes(String(msg.lv)) ? String(msg.lv) : null;
+    if (lv) { room.botLevel = lv; log(room, `bot level ${lv}`); }
+    const want = Math.max(0, Math.min(4, Math.floor(Number(msg.n) || 0)));
+    for (let i = 0; i < want; i++) if (!addBot(room)) return err(ws, 'room is full');
+    if (!want && !lv) return err(ws, 'bot 2 / bot 2 hard / bot off');
+    return;
+  }
+
   if (msg.type === 'color') {
     const v = String(msg.c || '').toLowerCase();
     const i = /^[1-7]$/.test(v) ? +v - 1 : HUES.indexOf(v);
@@ -640,4 +676,8 @@ function handle(room, me, msg, ws) {
   endTurn(room);
 }
 
-module.exports = { MAX, rooms, newRoom, freeName, log, cur, view, push, err, kill, passHost, seatSpectators, endTurn, handle };
+module.exports = {
+  MAX, rooms, newRoom, freeName, log, cur, view, push, err, kill, passHost, seatSpectators, endTurn, handle,
+  // 봇 구동에 필요한 것들
+  addBot, dropBots, bellOk, halliFlip, halliRing, moveBell, placeDrawn, legalSlots, catScore, CATS, cards,
+};

@@ -159,6 +159,8 @@ C:\dev\build>_                            ← 여기에 입력
 
 | | |
 |---|---|
+| `bot 2` | **봇 2명 넣기** — root만, 대기방에서만. `bot 2 hard` 로 난이도, `bot off` 로 제거 |
+| `color 1`~`7` | 내 커서 색 (빨주노초파남보) |
 | `ready` · `r` | 준비 (root 제외) |
 | `start` | 시작 / 끝난 뒤 재시작 — root만 |
 | `mode code` · `mode yacht` · `mode halli` | 무엇을 할지 — root만, 대기방에서만 |

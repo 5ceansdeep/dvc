@@ -153,6 +153,10 @@ wss.on('connection', (ws) => {
   });
 });
 
+// 서버 안 봇: 80ms 마다 한 번씩 움직인다
+const bots = require('./bots.js');
+setInterval(bots.tick, 80);
+
 // 할리갈리: 서로의 커서를 60ms 마다 한 번에 묶어서 중계한다
 setInterval(() => {
   for (const room of rooms.values()) {
