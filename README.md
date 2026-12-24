@@ -32,7 +32,8 @@ root는 `ready`를 못 씁니다. `start`만 씁니다.
 판이 끝나면 버튼이 **`[ restart ]`** 로 바뀝니다. 전원 `[ ready ]` 누르고 root가
 `[ restart ]` — 같은 방에서 바로 다음 판.
 
-**무엇을 할지** — root가 `mode code`(기본, 다빈치코드) / `mode yacht`(요트 다이스).
+**무엇을 할지** — root가 `mode code`(기본, 다빈치코드) / `mode yacht`(요트 다이스) /
+`mode halli`(할리갈리).
 한 차례 제한시간은 기본 **60초**, `timeout 30`으로 바꾸고 `timeout off`로 끕니다.
 
 ---
@@ -160,7 +161,7 @@ C:\dev\build>_                            ← 여기에 입력
 |---|---|
 | `ready` · `r` | 준비 (root 제외) |
 | `start` | 시작 / 끝난 뒤 재시작 — root만 |
-| `mode code` · `mode yacht` | 무엇을 할지 — root만, 대기방에서만 |
+| `mode code` · `mode yacht` · `mode halli` | 무엇을 할지 — root만, 대기방에서만 |
 | `stop` · `x` | 맞힌 뒤 차례 끊기 |
 | `timeout 30` · `limit 30` | 한 차례 30초 — root만, 대기방에서만 (**기본 60초**) |
 | `timeout off` | 제한 해제 |
