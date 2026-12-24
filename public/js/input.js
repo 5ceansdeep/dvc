@@ -132,7 +132,7 @@ addEventListener('keydown', (e) => {
 });
 
 // 지금 치는 게 명령인지 대화인지 바로 보이게 (명령=초록, 대화=흰색)
-const CMDS = ['?', 'help', 'cd', 'join', 'new', 'copy', 'cp', 'install', 'detach', 'alias', 'unalias',
+const CMDS = ['?', 'help', 'cd', 'join', 'new', 'copy', 'cp', 'install', 'detach', 'alias', 'unalias', 'flip', 'f', 'ack', 'bell', 'exit', 'leave', 'quit', 'fit',
   'w', 'pm', 'mode', 'roll', 'rr', 'hold', 'h', 's', 'score', 'ready', 'r', 'start',
   'timeout', 'limit', 'stop', 'x', 'name', 'rename', 'g', 'guess'];
 $('#cmd').addEventListener('input', (e) => {
@@ -189,6 +189,8 @@ $('#cmd').addEventListener('keydown', (e) => {
     return send({ type: 'chat', to: +a[0] - 1, text: a.slice(1).join(' ') });
   }
   if (k === 'mode' && a.length) return send({ type: 'mode', game: a[0].toLowerCase() });
+  if (k === 'flip' || k === 'f') return send({ type: 'flip' });
+  if (k === 'ack' || k === 'bell') return send({ type: 'ring' });
   if (k === 'roll' || k === 'rr') return send({ type: 'roll' });
   if (k === 'hold' || k === 'h') return send({ type: 'hold', i: a.map((x) => +x - 1) });
   if ((k === 's' || k === 'score') && a.length) return send({ type: 'score', cat: a[0] });
