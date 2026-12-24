@@ -323,7 +323,7 @@ function bellOk(room) {
 }
 // ACK 버튼 위치를 매번 옮긴다 (한 자리에 커서 올려두고 기다리는 걸 막는다)
 function moveBell(room) {
-  room.bell = { x: 0.12 + crypto.randomInt(760) / 1000, y: 0.18 + crypto.randomInt(620) / 1000 };
+  room.bell = { x: 0.14 + crypto.randomInt(720) / 1000, y: 0.18 + crypto.randomInt(640) / 1000 };
 }
 function halliStart(room) {
   const deck = makeHalli();

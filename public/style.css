@@ -216,7 +216,7 @@ body.halli #stream{flex:0 0 auto; min-height:0; max-height:4.6em}
 .pane .card{flex:1; display:flex; align-items:center; justify-content:center; gap:.4em; white-space:nowrap; font-size:1.15em}
 .pane .card .ty{color:var(--dim)}
 .pane .card .num{color:var(--hi)}
-.pane .card .blk{letter-spacing:2px}
+.pane .card .blk{letter-spacing:4px; font-size:1.25em; color:var(--hi)}
 .pane .foot{display:flex; justify-content:space-between; align-items:flex-end; font-size:.8em}
 .blk.e{color:#f2f2f2} .blk.w{color:#c0c0c0} .blk.i{color:#8f8f8f} .blk.d{color:#6a6a6a}
 .flip{border:1px solid var(--acc); color:var(--acc); padding:0 5px; cursor:pointer}
@@ -228,7 +228,7 @@ body.halli #stream{flex:0 0 auto; min-height:0; max-height:4.6em}
 #zone > .cap{position:absolute; top:1px; left:6px; background:var(--bg); padding:0 4px;
   color:#4a4a4a; font-size:.8em}
 #ack{position:absolute; transform:translate(-50%,-50%); border:1px solid #6e6e6e;
-  color:#b4b4b4; padding:2px 12px; background:var(--bg); cursor:pointer; user-select:none}
+  color:#b4b4b4; padding:2px 12px; background:var(--bg); cursor:pointer; user-select:none; white-space:nowrap}
 #ack:hover{border-color:var(--fg); color:var(--fg)}
 #ack.lock{border-color:#3a3a3a; color:#3a3a3a; cursor:default}
 /* 남의 커서 */

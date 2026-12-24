@@ -3,11 +3,11 @@
 const HMARK = { ERR: '#', WARN: '=', INFO: ':', DBG: '.' };
 const HCLS = { ERR: 'e', WARN: 'w', INFO: 'i', DBG: 'd' };
 
-// 한 줄로: 종류 + 기호 + 숫자
+// 기호만. 종류와 기호는 항상 짝이 고정이다 (ERR #, WARN =, INFO :, DBG .)
 function cardHTML(c) {
   if (!c) return '<span class="dim">-</span>';
   return `<span class="ty">${c.ty}</span> <span class="blk ${HCLS[c.ty]}">`
-    + `${HMARK[c.ty].repeat(c.n)}</span> <span class="num">${c.n}</span>`;
+    + `${HMARK[c.ty].repeat(c.n)}</span>`;
 }
 
 function halliHTML() {
