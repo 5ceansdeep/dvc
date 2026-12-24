@@ -27,6 +27,7 @@ $('#table').addEventListener('click', (e) => {
   }
   const t = e.target.closest('.tile[data-p]');
   if (!t) return;
+  if (S.slots) { say('! slot your new frame first (+)'); return render(); }
   sel = { p: +t.dataset.p, i: +t.dataset.i };
   buf = '';
   send({ type: 'aim', p: sel.p, i: sel.i, v: '' });
@@ -34,7 +35,7 @@ $('#table').addEventListener('click', (e) => {
 });
 
 function commit() {
-  if (!sel || buf === '') { notice = 'value required'; return render(); }
+  if (!sel || buf === '') { say('! value required'); return render(); }
   send({ type: 'guess', p: sel.p, i: sel.i, n: buf === 'j' ? 'j' : +buf });
   sel = null; buf = '';
 }
@@ -44,7 +45,7 @@ function copyUrl(app) {
   if (!S) return;
   // app: 설치한 사람이 누르면 탭이 아니라 설치된 창으로 열리는 링크
   const url = app ? 'web+dvc://' + S.room : location.origin + '/?r=' + S.room;
-  const done = () => { notice = 'copied: ' + url; render(); };
+  const done = () => { say('copied: ' + url, 8000); render(); };
   const fallback = () => {
     const t = document.createElement('textarea');
     t.value = url;
@@ -56,7 +57,7 @@ function copyUrl(app) {
     t.remove();
     $('#cmd').focus();
     if (ok) done();
-    else { notice = url; render(); }
+    else { say(url, 15000); render(); }
   };
   if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, fallback);
   else fallback();
@@ -143,12 +144,12 @@ $('#cmd').addEventListener('keydown', (e) => {
   // !키 = 저장해둔 문장을 바로 발사 (치는 게 안 보임)
   if (raw[0] === '!') {
     const t = alias[raw.slice(1).toLowerCase()];
-    if (!t) { notice = 'no such alias: ' + raw.slice(1); return render(); }
+    if (!t) { say('! no such alias: ' + raw.slice(1)); return render(); }
     return send({ type: 'chat', text: t });
   }
   const [c, ...a] = raw.split(/\s+/);
   const k = c.toLowerCase();
-  if (k === '?' || k === 'help') { notice = HELP; return render(); }
+  if (k === '?' || k === 'help') { say(HELP, 20000); return render(); }
   if ((k === 'cd' || k === 'join') && a.length) { location.href = '?r=' + a[0].toUpperCase() + (APP ? '#app' : ''); return; }
   // 방 나가기 = 빈 새 방으로 (진행 중이던 판에선 자리가 비고 남은 사람끼리 계속한다)
   if (k === 'exit' || k === 'leave' || k === 'quit') {
@@ -166,14 +167,14 @@ $('#cmd').addEventListener('keydown', (e) => {
     if (a.length >= 2) alias[a[0].toLowerCase()] = a.slice(1).join(' ');
     localStorage.setItem('dvc:alias', JSON.stringify(alias));
     const list = Object.entries(alias).map(([x, t]) => `  !${x}  ${t}`);
-    notice = list.length ? 'local aliases (this machine only)\n' + list.join('\n')
-      : 'alias <key> <text>   then send it with !<key>';
+    say(list.length ? 'local aliases (this machine only)\n' + list.join('\n')
+      : 'alias <key> <text>   then send it with !<key>', 15000);
     return render();
   }
   if (k === 'unalias' && a.length) {
     delete alias[a[0].toLowerCase()];
     localStorage.setItem('dvc:alias', JSON.stringify(alias));
-    notice = 'removed !' + a[0];
+    say('removed !' + a[0]);
     return render();
   }
   if ((k === 'w' || k === 'pm') && a.length >= 2) {

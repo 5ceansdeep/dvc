@@ -57,8 +57,10 @@
     transition:transform .08s;
   }
   .tile.w{background:#c8c8c8; color:#0c0c0c}
-  /* 확정된 값은 한 칸 내려서 취소선 (아직 안 깐 칸과 확실히 구분) */
-  .tile.open{transform:translateY(3px); cursor:default; opacity:.45; text-decoration:line-through}
+  /* 까인 칸: 숫자는 그대로 읽히게 두고, 바닥에 가라앉은 것처럼 (취소선은 숫자를 가린다) */
+  .tile.open{transform:translateY(3px); cursor:default; background:#101010; color:#b4b4b4;
+    outline:1px solid #242424; outline-offset:-1px}
+  .tile.w.open{background:#8f8f8f; color:#0c0c0c; outline-color:#6e6e6e}
   /* 작은 수가 어느 쪽인지 */
   .cell{display:flex; flex-direction:column; align-items:center}
   .idx{font-size:calc(var(--tile) * .78); color:var(--dim); line-height:1.05}

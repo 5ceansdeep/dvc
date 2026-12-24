@@ -41,6 +41,8 @@ if (!roomCode && !/[?&]new=/.test(location.search)) roomCode = localStorage.getI
 // 토큰은 탭 단위(sessionStorage): 새로고침 = 같은 자리 복귀, 새 창 = 새 플레이어
 let token = roomCode ? sessionStorage.getItem('dvc:' + roomCode) : null;
 let S = null, notice = '', sel = null, buf = '', gotAt = 0;
+let noticeUntil = 0;   // 알림은 잠깐 남겨둔다 (상태가 갱신돼도 안 지워지게)
+function say(msg, ms = 4000) { notice = msg; noticeUntil = Date.now() + ms; }
 let pick = null;   // 요트: 지금 노리는 칸
 let feed = [], prevLog = [];   // 로그 + 채팅을 한 줄기로
 // 단축키는 이 브라우저에만 저장 (로그인 없음)
@@ -58,10 +60,10 @@ ws.onmessage = (e) => {
     localStorage.setItem('dvc:last', roomCode);
     if (m.token) sessionStorage.setItem('dvc:' + roomCode, m.token);
     history.replaceState(null, '', '?r=' + roomCode + (APP ? '#app' : ''));
-  } else if (m.type === 'err') { notice = '! ' + m.msg; render(); }
+  } else if (m.type === 'err') { say('! ' + m.msg); render(); }
   else if (m.type === 'chat') chat(m.name, m.text, m.to);
   else if (m.type === 'throw') fly(m.from, m.to, m.text);
-  else { S = m; gotAt = Date.now(); notice = ''; mergeLog(m.log); render(); }
+  else { S = m; gotAt = Date.now(); if (Date.now() > noticeUntil) notice = ''; mergeLog(m.log); render(); }
 };
 
 function chat(name, text, to) {
