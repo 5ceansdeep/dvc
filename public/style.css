@@ -200,20 +200,21 @@ body.halli #con{overflow:hidden}
 body.halli #table{display:block; flex:1 1 auto; min-height:0; margin:10px 0 4px}
 body.halli #stream{flex:0 0 auto; min-height:0; max-height:5.4em}
 #grid{position:relative; height:100%; min-height:200px}
-.pane{position:absolute; border:1px solid var(--line); padding:2px 6px 4px; overflow:hidden}
-.pane .cap{position:absolute; top:-0.65em; left:6px; background:var(--bg); padding:0 4px;
-  color:var(--dim); font-size:.86em}
+.pane{position:absolute; border:1px solid var(--line); padding:3px 6px 4px; display:flex; flex-direction:column}
+.pane .cap{position:absolute; top:-0.7em; left:6px; background:var(--bg); padding:0 4px;
+  color:var(--dim); font-size:.86em; white-space:nowrap}
 .pane.on{border-color:var(--acc)}
 .pane.mine{border-color:#4a4a4a}
 .pane.mine .cap{color:var(--fg)}
 .pane.out{opacity:.4}
-.pane .card{white-space:nowrap}
-.pane .card .ty{color:var(--dim)}
+.pane .card{flex:1; display:flex; align-items:center; justify-content:center; white-space:nowrap; font-size:1.9em; letter-spacing:1px}
+.pane .foot{display:flex; justify-content:space-between; align-items:flex-end}
+.pane .card .ty{color:var(--dim); margin-right:.35em}
 .pane .deck{font-size:.86em}
-.blk{letter-spacing:1px}
+.blk{letter-spacing:2px; margin-right:.5em}
 .blk.e{color:#f2f2f2} .blk.w{color:#cccccc} .blk.i{color:#9a9a9a} .blk.d{color:#6e6e6e}
 .flip{display:inline-block; border:1px solid var(--acc); color:var(--acc); padding:0 6px;
-  margin-top:2px; cursor:pointer; font-size:.9em}
+  margin-top:2px; cursor:pointer; font-size:.9em; position:relative; z-index:4; background:var(--bg)}
 .flip:hover{background:var(--acc); color:#000}
 .flip.off{border-color:#3a3a3a; color:#3a3a3a; cursor:default}
 .flip.off:hover{background:none; color:#3a3a3a}
@@ -233,6 +234,6 @@ body.halli #stream{flex:0 0 auto; min-height:0; max-height:5.4em}
 #ack.lock{border-color:#3a3a3a; color:#3a3a3a; cursor:default}
 /* 남의 커서 */
 .cur{position:absolute; white-space:nowrap; pointer-events:none; color:var(--fg);
-  font-size:.86em; transition:left .07s linear, top .07s linear}
+  font-size:.76em; opacity:.85; transition:left .07s linear, top .07s linear; z-index:5}
 .cur.me{color:var(--acc)}
 .cur i{font-style:normal; color:#5a5a5a; font-size:.85em}

@@ -13,12 +13,13 @@ function halliHTML() {
   const meIdx = S.players.findIndex((p) => p.id === S.you);
   const pane = (p, i, cls) => `<div class="pane ${cls}${p.id === S.turn ? ' on' : ''}`
     + `${p.id === S.you ? ' mine' : ''}${!p.alive ? ' out' : ''}" data-s="${i}">`
-    + `<span class="cap">${esc(p.name)}@tty${p.errors ? ' ' + p.errors + 'e' : ''}</span>`
+    + `<span class="cap">${esc(p.name.slice(0, 8))}@tty${p.errors ? ' ' + p.errors + 'e' : ''}</span>`
     + `<div class="card">${cardHTML(p.top)}</div>`
-    + `<div class="deck dim">stack ${p.down + p.up}${!p.alive ? '  exit 1' : ''}</div>`
+    + `<div class="foot"><span class="deck dim">stack ${p.down + p.up}`
+    + `${!p.alive ? '  exit 1' : ''}</span>`
     + (p.id === S.you && p.alive
       ? `<span class="flip${p.id === S.turn ? '' : ' off'}">&gt; flip</span>` : '')
-    + '</div>';
+    + '</div></div>';
 
   // 자리는 모두에게 똑같이 (커서 좌표가 같은 뜻이 되려면 배치가 같아야 한다)
   const slots = ['p1', 'p2', 'p3', 'p4', 'p5'];
